@@ -1,0 +1,17 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.qt{font:800 calc(84px * var(--k))/1.05 'Anek Bangla'}
+.qt span{color:var(--gold)}
+.box{margin-top:34px;border-radius:28px;padding:30px 32px;display:flex;flex-direction:column;gap:14px}
+.myth{background:rgba(217,59,48,.16);border:3px solid var(--red)}
+.fact{background:rgba(46,160,103,.16);border:3px solid #2EA067}
+.tag{align-self:flex-start;font:800 26px 'Anek Bangla';padding:8px 20px;border-radius:999px;color:#fff;display:flex;gap:10px;align-items:center}
+.myth .tag{background:var(--red)} .fact .tag{background:#2EA067}
+.box p{font:600 calc(36px * var(--k))/1.42 'Hind Siliguri'}
+.myth p{text-decoration:line-through;text-decoration-color:rgba(217,59,48,.7);text-decoration-thickness:3px}
+{% endblock %}
+{% block content %}
+  <div class="qt">মিথ নাকি <span>সত্যি?</span></div>
+  <div class="box myth"><span class="tag"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>ভুল ধারণা</span><p>{{ p.myth }}</p></div>
+  <div class="box fact"><span class="tag"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>সত্যি কথা</span><p style="text-decoration:none">{{ p.fact }}</p></div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.label{font:800 calc(34px * var(--k)) 'Anek Bangla';color:var(--red);margin-bottom:12px}
+.note{margin-top:40px;padding:22px 28px;border-radius:22px;background:var(--navy);color:#fff;font:700 calc(29px * var(--k))/1.4 'Anek Bangla';display:flex;justify-content:space-between;align-items:center;gap:20px}
+.note b{color:var(--gold)}
+{% endblock %}
+{% block content %}
+  <div class="label">{{ p.label }}</div>
+  <h1 class="title fit" data-max="260">{{ p.title }}</h1>
+  <ul class="list">{% for r in p.points[:6] %}<li><span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="{{ check_color }}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>{{ r }}</span></li>{% endfor %}</ul>
+  <div class="note"><span>ফ্রি গাইড ও টেমপ্লেট</span><b>{{ site }}</b></div>
+{% endblock %}

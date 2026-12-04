@@ -1,0 +1,14 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:34px}
+.tile{border-radius:26px;padding:26px 26px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.16);display:flex;flex-direction:column;gap:14px;min-height:240px}
+.tile b{font:800 64px/1 'Anek Bangla';color:var(--gold)}
+.tile span{font:600 calc(35px * var(--k))/1.35 'Hind Siliguri'}
+.label{font:800 calc(36px * var(--k)) 'Anek Bangla';color:var(--gold);margin-top:36px}
+{% endblock %}
+{% block content %}
+  {% if p.hook %}<div class="hook">{{ p.hook }}</div>{% endif %}
+  <h1 class="title fit" data-max="260" style="font-size:84px">{{ p.title }}</h1>
+  <div class="label">এই স্কলারশিপে যা যা পাবেন</div>
+  <div class="grid">{% for b in p.benefits[:4] %}<div class="tile"><b>{{ ['০১','০২','০৩','০৪'][loop.index0] }}</b><span>{{ b }}</span></div>{% endfor %}</div>
+{% endblock %}

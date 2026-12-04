@@ -1,0 +1,11 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.label{font:800 calc(36px * var(--k)) 'Anek Bangla';color:var(--red);margin-bottom:10px}
+.note{margin-top:44px;padding:20px 26px;border-radius:20px;background:var(--navy);color:#fff;font:600 calc(28px * var(--k))/1.4 'Hind Siliguri'}
+{% endblock %}
+{% block content %}
+  <div class="label">{{ p.list_label }}</div>
+  <h1 class="title fit" data-max="200" style="font-size:72px">{{ p.title }}</h1>
+  <ul class="list">{% for r in p.requirements[:6] %}<li><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="{{ check_color }}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>{{ r }}</span></li>{% endfor %}</ul>
+  <div class="note">পূর্ণ তালিকা ও সর্বশেষ শর্ত অফিসিয়াল ওয়েবসাইটে দেখে নিন।</div>
+{% endblock %}

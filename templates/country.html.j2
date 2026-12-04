@@ -1,0 +1,13 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.study{display:flex;gap:28px;align-items:center}
+.study small{display:block;font:700 36px 'Anek Bangla';color:var(--red)}
+.study h1{font-size:140px;line-height:1}
+.sname{margin-top:34px;font:800 calc(52px * var(--k))/1.2 'Anek Bangla'}
+{% endblock %}
+{% block content %}
+  <div class="study">{{ p.flag|safe }}<div><small>পড়াশোনা করুন</small><h1 class="fit" data-max="230">{{ p.country_bn }}</h1></div></div>
+  <div class="sname fit" data-max="160">{{ p.title }}</div>
+  {% if p.subtitle %}<p class="subtitle">{{ p.subtitle }}</p>{% endif %}
+  <ul class="list">{% for b in p.benefits[:4] %}<li><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="{{ check_color }}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>{{ b }}</span></li>{% endfor %}</ul>
+{% endblock %}

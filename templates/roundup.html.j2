@@ -1,0 +1,13 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.label{font:800 calc(34px * var(--k)) 'Anek Bangla';color:var(--gold)}
+.rows{margin-top:34px;display:flex;flex-direction:column;gap:16px}
+.r{display:grid;grid-template-columns:190px 1fr;gap:22px;align-items:center;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.16);border-radius:22px;padding:14px 20px 14px 14px}
+.d{background:var(--gold);color:var(--navy);border-radius:16px;padding:12px 8px;text-align:center;font:800 calc(30px * var(--k))/1.15 'Anek Bangla'}
+.n{font:600 calc(30px * var(--k))/1.3 'Hind Siliguri'}
+{% endblock %}
+{% block content %}
+  <div class="label">ডেডলাইন অ্যালার্ট</div>
+  <h1 class="title fit" data-max="200" style="font-size:80px">{{ p.title }}</h1>
+  <div class="rows">{% for it in p.entries[:7] %}<div class="r"><div class="d">{{ it.date }}</div><div class="n">{{ it.name }}</div></div>{% endfor %}</div>
+{% endblock %}

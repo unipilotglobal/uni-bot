@@ -1,0 +1,69 @@
+# Official scholarship sources the bot reads every day.
+# Only official pages (governments, funders, universities, EU). No blogs, no aggregators.
+#
+# Fields
+#   name      short label shown in Telegram
+#   url       official page
+#   country   ISO-2 code of the host country (EU for EU-wide programmes)
+#   kind      page    = one programme page
+#             listing = a page that links to several programme pages on the same site;
+#                       the bot follows links whose address matches `follow`
+#   follow    (listing only) regex for links to follow
+#   priority  1 (low) to 5 (high): how often the source is picked
+#   hint      scholarship | phd   (what kind of posts the source gives)
+#   catalogue = a directory of many programmes (e.g. all Erasmus Mundus masters). The bot collects
+#               EVERY programme link into its reading queue and posts them one by one over the weeks.
+#               external: true lets it collect links to other websites (the programmes' own sites);
+#               pages / page_param walk through the directory's pages.
+#
+# Add or remove sources here, or from Telegram with /addsource and /sources.
+# Websites change their addresses: the bot tells you in Telegram when a page keeps failing.
+
+sources:
+  # ---------- United Kingdom ----------
+  - {name: Chevening Scholarships, url: "https://www.chevening.org/scholarships/", country: GB, kind: page, priority: 5}
+  - {name: Commonwealth Scholarships (CSC UK), url: "https://cscuk.fcdo.gov.uk/scholarships/", country: GB, kind: listing, follow: "cscuk\\.fcdo\\.gov\\.uk/scholarships/[a-z0-9-]+/?$", priority: 5}
+  - {name: Gates Cambridge, url: "https://www.gatescambridge.org/", country: GB, kind: page, priority: 3}
+  - {name: Rhodes Scholarship, url: "https://www.rhodeshouse.ox.ac.uk/scholarships/", country: GB, kind: page, priority: 3}
+  - {name: Clarendon Fund (Oxford), url: "https://www.ox.ac.uk/clarendon", country: GB, kind: page, priority: 3}
+
+  # ---------- Europe ----------
+  - {name: Erasmus Mundus Catalogue, url: "https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en", country: EU, kind: catalogue, external: true, pages: 25, page_param: page, priority: 5}
+  - {name: MSCA Doctoral Networks, url: "https://marie-sklodowska-curie-actions.ec.europa.eu/actions/doctoral-networks", country: EU, kind: page, priority: 3}
+  - {name: DAAD Scholarships, url: "https://www.daad.de/en/studying-in-germany/scholarships/", country: DE, kind: page, priority: 5}
+  - {name: Heinrich Böll Foundation, url: "https://www.boell.de/en/scholarships", country: DE, kind: page, priority: 2}
+  - {name: Stipendium Hungaricum, url: "https://stipendiumhungaricum.hu/", country: HU, kind: page, priority: 5}
+  - {name: Eiffel Excellence (Campus France), url: "https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence", country: FR, kind: page, priority: 4}
+  - {name: Holland Scholarship, url: "https://www.studyinnl.org/finances/holland-scholarship", country: NL, kind: page, priority: 3}
+  - {name: Study in Italy (MAECI), url: "https://studyinitaly.esteri.it/", country: IT, kind: page, priority: 3}
+  - {name: Swedish Institute Scholarships, url: "https://si.se/en/apply/scholarships/", country: SE, kind: page, priority: 4}
+  - {name: Swiss Government Excellence Scholarships, url: "https://www.sbfi.admin.ch/sbfi/en/home/education/scholarships-and-grants/swiss-government-excellence-scholarships.html", country: CH, kind: page, priority: 3}
+  - {name: Government of Ireland Scholarships, url: "https://hea.ie/policy/internationalisation/goi-ies/", country: IE, kind: page, priority: 2}
+  - {name: NAWA Poland, url: "https://nawa.gov.pl/en/", country: PL, kind: page, priority: 2}
+
+  # ---------- Asia & Middle East ----------
+  - {name: MEXT Japan, url: "https://www.studyinjapan.go.jp/en/planning/scholarships/", country: JP, kind: page, priority: 5}
+  - {name: Embassy of Japan in Bangladesh, url: "https://www.bd.emb-japan.go.jp/itpr_en/index.html", country: JP, kind: page, priority: 3}
+  - {name: Global Korea Scholarship, url: "https://www.studyinkorea.go.kr/", country: KR, kind: page, priority: 4}
+  - {name: Chinese Government Scholarship, url: "https://www.campuschina.org/", country: CN, kind: page, priority: 3}
+  - {name: Türkiye Burslari, url: "https://www.turkiyeburslari.gov.tr/", country: TR, kind: page, priority: 5}
+  - {name: Taiwan Scholarship (MOE), url: "https://taiwanscholarship.moe.gov.tw/", country: TW, kind: page, priority: 2}
+  - {name: KAUST, url: "https://www.kaust.edu.sa/en/study", country: SA, kind: page, priority: 3}
+  - {name: ADB-Japan Scholarship, url: "https://www.adb.org/work-with-us/careers/japan-scholarship-program", country: JP, kind: page, priority: 3}
+
+  # ---------- Americas & Oceania ----------
+  - {name: Fulbright Foreign Student Program, url: "https://foreign.fulbrightonline.org/", country: US, kind: page, priority: 4}
+  - {name: EduCanada Scholarships, url: "https://www.educanada.ca/scholarships-bourses/index.aspx?lang=eng", country: CA, kind: page, priority: 3}
+  - {name: Australia Awards, url: "https://www.dfat.gov.au/people-to-people/australia-awards", country: AU, kind: page, priority: 4}
+  - {name: Manaaki New Zealand Scholarships, url: "https://www.nzscholarships.govt.nz/", country: NZ, kind: page, priority: 3}
+
+  # ---------- International funders ----------
+  - {name: Joint Japan/World Bank Scholarship, url: "https://www.worldbank.org/en/programs/scholarships", country: JP, kind: page, priority: 3}
+  - {name: Aga Khan Foundation ISP, url: "https://the.akdn/en/how-we-work/our-agencies/aga-khan-foundation/international-scholarship-programme", country: EU, kind: page, priority: 2}
+
+  # ---------- PhD, MSCA and research positions (job boards of official/academic employers) ----------
+  - {name: EURAXESS MSCA positions, url: "https://euraxess.ec.europa.eu/jobs/search?keywords=MSCA", country: EU, kind: listing, follow: "euraxess\\.ec\\.europa\\.eu/jobs/\\d+", hint: phd, priority: 5}
+  - {name: EURAXESS doctoral networks, url: "https://euraxess.ec.europa.eu/jobs/search?keywords=doctoral%20network", country: EU, kind: listing, follow: "euraxess\\.ec\\.europa\\.eu/jobs/\\d+", hint: phd, priority: 4}
+  - {name: FindAPhD (open to non-EU), url: "https://www.findaphd.com/phds/non-eu-students/", country: EU, kind: listing, follow: "findaphd\\.com/phds/project/", hint: phd, priority: 4}
+  - {name: jobs.ac.uk PhDs, url: "https://www.jobs.ac.uk/phd", country: GB, kind: listing, follow: "jobs\\.ac\\.uk/job/", hint: phd, priority: 3}
+  - {name: Academic Positions PhD, url: "https://academicpositions.com/jobs/position/phd", country: EU, kind: listing, follow: "academicpositions\\.com/ad/", hint: phd, priority: 3}

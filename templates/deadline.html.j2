@@ -1,0 +1,21 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.count{display:flex;gap:34px;align-items:center;margin-top:10px}
+.days{flex:none;width:340px;height:340px;border-radius:44px;background:var(--red);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:12px 12px 0 var(--gold)}
+.days b{font:800 180px/0.9 'Anek Bangla';color:#fff}
+.days span{font:700 40px 'Anek Bangla';color:#fff;margin-top:10px}
+.dl{margin-top:34px;display:flex;align-items:center;gap:18px;font:700 calc(40px * var(--k)) 'Anek Bangla'}
+.dl em{font-style:normal;color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+.chip{font:600 calc(31px * var(--k)) 'Hind Siliguri';padding:14px 24px;border-radius:16px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.2)}
+{% endblock %}
+{% block content %}
+  {% if p.hook %}<div class="hook">{{ p.hook }}</div>{% endif %}
+  <div class="count">
+    <div class="days"><b>{{ p.days_bn }}</b><span>দিন বাকি</span></div>
+    <h1 class="title fit" data-max="300" style="font-size:74px">{{ p.title }}</h1>
+  </div>
+  <div class="dl"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#F2B53B" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>ডেডলাইন: <em>{{ p.deadline_bn }}</em></span></div>
+  {% if p.subtitle %}<p class="subtitle">{{ p.subtitle }}</p>{% endif %}
+  <div class="chips">{% for b in p.benefits[:4] %}<span class="chip">{{ b }}</span>{% endfor %}</div>
+{% endblock %}

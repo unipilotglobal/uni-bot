@@ -1,0 +1,29 @@
+# Daily web search. Claude searches the web with these queries, keeps official results
+# (see trusted.yaml) and adds them to the reading queue.
+# {year} and {next_year} are filled in automatically. Several queries are picked each day.
+
+searches_per_day:
+  scholarship: 3
+  phd: 2
+
+scholarship:
+  - "fully funded master's scholarship for international students applications open {year}"
+  - "government scholarship for Bangladeshi students {year} {next_year}"
+  - "Erasmus Mundus joint master scholarship applications open {next_year}"
+  - "fully funded bachelor scholarship international students {next_year} intake"
+  - "university excellence scholarship international students deadline {next_year}"
+  - "scholarship for developing countries master's degree call {year}"
+  - "short course fellowship for young professionals Asia fully funded {year}"
+  - "summer school scholarship international students fully funded {next_year}"
+  - "new scholarship programme announced international students {year}"
+  - "commonwealth country students scholarship {next_year}"
+
+phd:
+  - "MSCA doctoral network PhD positions open call {year}"
+  - "fully funded PhD position international applicants deadline {next_year}"
+  - "doctoral candidate position funded university Europe {year}"
+  - "PhD studentship international students funded deadline {next_year}"
+  - "postdoctoral fellowship international researchers call {year}"
+  - "research assistant PhD position Japan Korea MEXT GKS lab {year}"
+  - "PhD position materials science chemistry engineering funded {year}"
+  - "PhD position computer science AI funded international {year}"

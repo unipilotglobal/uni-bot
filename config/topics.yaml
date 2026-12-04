@@ -1,0 +1,55 @@
+# Topic bank for evergreen posts (guides, myth vs fact, polls, quizzes).
+# The bot rotates through these and avoids repeating a topic within 30 days.
+# Add your own lines any time.
+
+guide:
+  - "How to write a strong Statement of Purpose (structure)"
+  - "Free SOP template: what each paragraph should do"
+  - "Europass CV: what to include and remove"
+  - "Academic CV for PhD applications"
+  - "How to ask a professor for a recommendation letter"
+  - "What a good recommendation letter contains"
+  - "How to email a potential PhD supervisor"
+  - "How to write a research proposal for a PhD application"
+  - "Motivation letter vs SOP: the difference"
+  - "Documents checklist for a scholarship application"
+  - "How to prepare for a scholarship interview"
+  - "How to shortlist scholarships that fit you"
+  - "How to read a scholarship eligibility section"
+  - "How to plan your application timeline 12 months ahead"
+  - "IELTS vs TOEFL vs Duolingo: how to choose"
+  - "How to get your transcripts and certificates attested and translated"
+  - "Writing a study gap explanation"
+  - "How to find funded PhD positions"
+  - "LinkedIn profile tips for students applying abroad"
+  - "How to avoid scholarship scams"
+
+myth:
+  - "You need a perfect CGPA to win a scholarship"
+  - "Fully funded scholarships are only for toppers"
+  - "You must pay an agent to apply abroad"
+  - "IELTS is always mandatory"
+  - "A study gap ends your chances"
+  - "PhD applications need a published paper"
+  - "Professors never reply to student emails"
+  - "Only English-speaking countries offer good scholarships"
+  - "You can reuse the same SOP for every application"
+  - "Scholarships are only for masters students"
+
+poll:
+  - "Which country would you choose for a funded master's?"
+  - "Which part of the application is hardest for you?"
+  - "Which degree are you planning next?"
+  - "Which test are you preparing for?"
+  - "Which subject do you want to study abroad?"
+  - "Which scholarship are you applying to this year?"
+  - "What stops you from applying abroad?"
+  - "Which intake are you targeting?"
+
+quiz:
+  - "Which document proves your English level?"
+  - "What does 'fully funded' usually cover?"
+  - "What is a blocked account used for in Germany?"
+  - "What is an Erasmus Mundus joint master?"
+  - "What does MSCA stand for?"
+  - "What is a statement of purpose?"

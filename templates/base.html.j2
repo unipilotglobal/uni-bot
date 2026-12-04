@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<style>
+{% for w in [600, 700, 800] %}
+@font-face{font-family:'Anek Bangla';font-weight:{{w}};src:url('{{fonts}}/anek-bangla-bengali-{{w}}-normal.woff2') format('woff2');unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1}
+@font-face{font-family:'Anek Bangla';font-weight:{{w}};src:url('{{fonts}}/anek-bangla-latin-{{w}}-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+{% endfor %}
+{% for w in [400, 500, 600, 700] %}
+@font-face{font-family:'Hind Siliguri';font-weight:{{w}};src:url('{{fonts}}/hind-siliguri-bengali-{{w}}-normal.woff2') format('woff2');unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1}
+@font-face{font-family:'Hind Siliguri';font-weight:{{w}};src:url('{{fonts}}/hind-siliguri-latin-{{w}}-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+{% endfor %}
+:root{--navy:#13254D;--navy2:#1B3264;--gold:#F2B53B;--cream:#F6E7C8;--ink:#13254D;--paper:#F3F5FA;--red:#D93B30;--k:1}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1350px;overflow:hidden}
+body{font-family:'Hind Siliguri','Anek Bangla',sans-serif;-webkit-font-smoothing:antialiased}
+.poster{position:relative;width:1080px;height:1350px;overflow:hidden}
+.navy{background:var(--navy);color:#fff}
+.light{background:var(--paper);color:var(--ink)}
+.gold{background:var(--gold);color:var(--ink)}
+.deco1{position:absolute;right:-170px;top:-170px;width:560px;height:560px;border-radius:50%}
+.deco2{position:absolute;left:-220px;bottom:120px;width:520px;height:520px;border-radius:50%}
+.navy .deco1{background:#1D3768} .navy .deco2{background:rgba(255,255,255,.04)}
+.light .deco1{background:var(--cream)} .light .deco2{background:rgba(19,37,77,.06)}
+.gold .deco1{background:rgba(255,255,255,.28)} .gold .deco2{background:rgba(19,37,77,.08)}
+.top{position:absolute;left:64px;right:64px;top:58px;display:flex;justify-content:space-between;align-items:center;gap:20px;z-index:2}
+.kicker{font:700 24px 'Anek Bangla';letter-spacing:.02em;padding:10px 22px;border-radius:999px;border:2.5px solid currentColor;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:640px}
+.navy .kicker{color:var(--gold)}
+.badge{font:800 24px 'Anek Bangla';padding:11px 22px;border-radius:999px;background:var(--gold);color:var(--navy);white-space:nowrap}
+.gold .badge{background:var(--navy);color:var(--gold)}
+.badge.red{background:var(--red);color:#fff}
+.content{position:absolute;left:64px;right:64px;top:150px;bottom:262px;display:flex;flex-direction:column;justify-content:center;z-index:2;overflow:hidden}
+h1,.h{font-family:'Anek Bangla';font-weight:800;line-height:1.08;letter-spacing:-.01em}
+.title{font-size:calc(94px * var(--k))}
+.hook{font:700 calc(36px * var(--k)) 'Anek Bangla';color:var(--gold);margin-bottom:16px}
+.light .hook,.gold .hook{color:var(--red)}
+.provider{font:600 calc(29px * var(--k)) 'Hind Siliguri';opacity:.85;margin-top:14px}
+.subtitle{font:500 calc(36px * var(--k))/1.45 'Hind Siliguri';margin-top:22px;opacity:.95}
+.card{margin-top:38px;border-radius:26px;padding:10px 30px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.16)}
+.light .card{background:#fff;border-color:rgba(19,37,77,.12)}
+.row{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:center;padding:24px 0;border-bottom:1.5px solid rgba(255,255,255,.12)}
+.row:last-child{border-bottom:none}
+.lab{font:700 calc(27px * var(--k)) 'Anek Bangla';color:var(--gold)}
+.val{font:600 calc(34px * var(--k))/1.35 'Hind Siliguri';display:flex;align-items:center;gap:16px}
+ul.list{list-style:none;display:flex;flex-direction:column;gap:calc(24px * var(--k));margin-top:34px}
+ul.list li{display:flex;gap:18px;align-items:flex-start;font:600 calc(38px * var(--k))/1.38 'Hind Siliguri'}
+.ic{flex:none;width:54px;height:54px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;margin-top:3px}
+.gold .ic{background:var(--navy)}
+.footnote{position:absolute;left:64px;right:64px;bottom:186px;font:500 19px/1.35 'Hind Siliguri';opacity:.8;z-index:2;display:flex;justify-content:space-between;gap:20px}
+.bar{position:absolute;left:44px;right:44px;bottom:44px;height:124px;border-radius:30px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 16px;z-index:3;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.light .bar{box-shadow:0 0 0 3px var(--navy)}
+.brand{display:flex;align-items:center;gap:16px;color:var(--navy)}
+.brand img{width:92px;height:92px;border-radius:22px;object-fit:contain}
+.brand b{display:block;font:800 30px/1 'Anek Bangla';letter-spacing:.01em}
+.brand small{display:block;font:600 17px 'Hind Siliguri';color:#B8860B;margin-top:6px;letter-spacing:.04em}
+.cta{display:flex;align-items:center;gap:16px}
+.cta span{font:700 24px 'Anek Bangla';color:var(--navy)}
+.pill{position:relative;background:var(--navy);color:#fff;font:800 28px 'Anek Bangla';padding:20px 30px;border-radius:999px;letter-spacing:.01em}
+.cursor{position:absolute;right:-16px;bottom:-26px}
+{% block style %}{% endblock %}
+</style>
+</head>
+<body>
+<div class="poster {{ theme }}">
+  <div class="deco1"></div><div class="deco2"></div>
+  <div class="top">
+    <div class="kicker">{{ p.kicker }}</div>
+    {% if p.badge %}<div class="badge {{ 'red' if badge_red else '' }}">{{ p.badge }}</div>{% endif %}
+  </div>
+  <div class="content" id="content">
+  {% block content %}{% endblock %}
+  </div>
+  <div class="footnote"><span>{{ footnote_left or ("তথ্যসূত্র: " ~ source_domain) }}</span><span>{{ footnote_right or "আবেদনের আগে অফিসিয়াল সাইটে যাচাই করুন" }}</span></div>
+  <div class="bar">
+    <div class="brand"><img src="{{ logo }}" alt=""><div><b>UniPilot Global</b><small>Guide • Educate • Empower</small></div></div>
+    <div class="cta"><span>সেশন বুক করুন</span>
+      <div class="pill">{{ site }}
+        <svg class="cursor" width="46" height="52" viewBox="0 0 50 56"><path d="M17 1 V8 M23 5 L28 0 M25 13 H32" stroke="#F2B53B" stroke-width="3" stroke-linecap="round"/><path d="M14 12 L14 44 L21.5 37 L27 49.5 L32.5 47 L27 35 L37 35 Z" fill="#FFFFFF" stroke="#13254D" stroke-width="2.5" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(async () => {
+  await document.fonts.ready;
+  // 1) shrink each .fit element until it fits its max height
+  document.querySelectorAll('.fit').forEach(el => {
+    const max = +el.dataset.max; let fs = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollHeight > max && fs > 34) { fs -= 2; el.style.fontSize = fs + 'px'; }
+  });
+  // 2) if the whole content block still overflows, scale all text down a little
+  const c = document.getElementById('content'); let k = 1;
+  while (c.scrollHeight > c.clientHeight + 2 && k > 0.62) { k -= 0.04; c.style.setProperty('--k', k); }
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

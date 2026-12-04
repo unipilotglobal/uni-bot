@@ -1,0 +1,10 @@
+{% extends "base.html.j2" %}
+{% block content %}
+  {% if p.hook %}<div class="hook">{{ p.hook }}</div>{% endif %}
+  <h1 class="title fit" data-max="300">{{ p.title }}</h1>
+  {% if p.provider %}<div class="provider">{{ p.provider }}</div>{% endif %}
+  {% if p.subtitle %}<p class="subtitle">{{ p.subtitle }}</p>{% endif %}
+  <div class="card">
+    {% for r in p.rows %}<div class="row"><span class="lab">{{ r.label }}</span><span class="val">{% if r.flag %}{{ r.flag|safe }}{% endif %}<span>{{ r.value }}</span></span></div>{% endfor %}
+  </div>
+{% endblock %}

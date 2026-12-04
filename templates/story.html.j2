@@ -1,0 +1,14 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.mark{font:800 260px/0.7 'Anek Bangla';color:var(--gold);height:150px}
+.quote{font:700 calc(56px * var(--k))/1.35 'Hind Siliguri';margin-top:10px}
+.who{margin-top:44px;display:flex;align-items:center;gap:22px}
+.av{width:96px;height:96px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font:800 46px 'Anek Bangla'}
+.who b{display:block;font:800 36px 'Anek Bangla'}
+.who span{display:block;font:600 27px 'Hind Siliguri';opacity:.8;margin-top:4px}
+{% endblock %}
+{% block content %}
+  <div class="mark">“</div>
+  <div class="quote fit" data-max="560">{{ p.quote }}</div>
+  <div class="who"><div class="av">{{ p.initial }}</div><div><b>{{ p.name }}</b><span>{{ p.role }}</span></div></div>
+{% endblock %}

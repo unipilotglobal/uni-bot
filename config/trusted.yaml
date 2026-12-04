@@ -1,0 +1,98 @@
+# Which websites the bot may use as a source.
+#
+# A page is accepted when its site is:
+#   1. on the `allow` list below, or one of the sites in sources.yaml, or
+#   2. a government / university / EU / research-institute site by its address
+#      (.gov, .edu, .ac.uk, europa.eu, ... see `official_suffixes`), or
+#   3. judged by Claude, from the page itself, to be the official page of a
+#      university, government body, funder or research institute.
+# A page is ALWAYS rejected when its site is on the `block` list.
+
+allow:
+  - daad.de
+  - chevening.org
+  - campusfrance.org
+  - studyinkorea.go.kr
+  - campuschina.org
+  - turkiyeburslari.gov.tr
+  - stipendiumhungaricum.hu
+  - fulbrightonline.org
+  - gatescambridge.org
+  - rhodeshouse.ox.ac.uk
+  - si.se
+  - studyinnl.org
+  - nzscholarships.govt.nz
+  - worldbank.org
+  - adb.org
+  - akdn.org
+  - the.akdn
+  - euraxess.ec.europa.eu
+  - marie-sklodowska-curie-actions.ec.europa.eu
+  - jobs.ac.uk
+  - academicpositions.com
+  - findaphd.com
+  - nature.com
+  - kaust.edu.sa
+  - boell.de
+  - kas.de
+  - fes.de
+  - humboldt-foundation.de
+  - mpg.de
+  - fraunhofer.de
+  - helmholtz.de
+  - leibniz-gemeinschaft.de
+  - linkedin.com        # only for posts YOU send to the bot (it cannot read LinkedIn itself)
+
+official_suffixes:
+  - .gov
+  - .gov.uk
+  - .gov.au
+  - .gc.ca
+  - .govt.nz
+  - .gov.bd
+  - .go.jp
+  - .go.kr
+  - .gov.tr
+  - .gov.cn
+  - .edu
+  - .ac.uk
+  - .ac.jp
+  - .ac.kr
+  - .ac.at
+  - .ac.be
+  - .ac.nz
+  - .ac.za
+  - .ac.in
+  - .ac.bd
+  - .edu.au
+  - .edu.cn
+  - .edu.sg
+  - .edu.tr
+  - .edu.my
+  - .edu.hk
+  - .europa.eu
+  - .admin.ch
+  - .gouv.fr
+  - .esteri.it
+
+# Aggregator and copy-paste blogs: never used as a source.
+block:
+  - scholarshipsads.com
+  - opportunitiesforafricans.com
+  - opportunitydesk.org
+  - scholars4dev.com
+  - afterschoolafrica.com
+  - scholarshipdb.net
+  - worldscholarshipforum.com
+  - youthop.com
+  - scholarshipunion.com
+  - studyabroadnations.com
+  - scholarshiproar.com
+  - greatyop.com
+  - scholarshipscorner.website
+  - opportunitiescircle.com
+  - scholarshipregion.com
+  - advance-africa.com
+  - fullyfundedscholarships.com
+  - globalscholarships.com
+  - scholarshipset.com

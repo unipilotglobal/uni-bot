@@ -1,0 +1,12 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.label{font:800 calc(36px * var(--k)) 'Anek Bangla';color:var(--red);margin-bottom:10px}
+ol.steps{list-style:none;margin-top:30px;display:flex;flex-direction:column;gap:calc(26px * var(--k))}
+ol.steps li{display:grid;grid-template-columns:76px 1fr;gap:22px;align-items:center;font:600 calc(37px * var(--k))/1.36 'Hind Siliguri'}
+ol.steps i{font:800 36px 'Anek Bangla';font-style:normal;width:76px;height:76px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center}
+{% endblock %}
+{% block content %}
+  <div class="label">কীভাবে আবেদন করবেন</div>
+  <h1 class="title fit" data-max="200" style="font-size:72px">{{ p.title }}</h1>
+  <ol class="steps">{% for s in p.steps[:5] %}<li><i>{{ ['১','২','৩','৪','৫'][loop.index0] }}</i><span>{{ s }}</span></li>{% endfor %}</ol>
+{% endblock %}

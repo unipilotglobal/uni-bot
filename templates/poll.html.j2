@@ -1,0 +1,15 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.label{font:800 calc(36px * var(--k)) 'Anek Bangla';color:var(--red)}
+.q{margin-top:16px;font:800 calc(76px * var(--k))/1.12 'Anek Bangla'}
+.opts{margin-top:40px;display:flex;flex-direction:column;gap:18px}
+.opt{display:flex;align-items:center;gap:22px;background:#fff;border:3px solid var(--navy);border-radius:999px;padding:14px 30px 14px 14px;font:700 calc(36px * var(--k)) 'Hind Siliguri';color:var(--navy)}
+.opt i{font:800 32px 'Anek Bangla';font-style:normal;width:62px;height:62px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;flex:none}
+.ask{margin-top:34px;font:800 calc(34px * var(--k)) 'Anek Bangla';display:flex;align-items:center;gap:14px}
+{% endblock %}
+{% block content %}
+  <div class="label">{{ p.label }}</div>
+  <div class="q fit" data-max="300">{{ p.question }}</div>
+  <div class="opts">{% for o in p.options[:4] %}<div class="opt"><i>{{ ['A','B','C','D'][loop.index0] }}</i><span>{{ o }}</span></div>{% endfor %}</div>
+  <div class="ask"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#13254D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg>কমেন্টে আপনার উত্তর লিখুন</div>
+{% endblock %}

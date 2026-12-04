@@ -1,0 +1,366 @@
+"""Daily flow:
+  plan the day's mix  ->  discover (queue new official pages)  ->  read queued pages  ->  extract facts
+  ->  filter (trusted, open, eligible, not recent)  ->  write caption  ->  fact-check  ->  design poster
+  ->  evergreen posts (guide / myth / poll / quiz), weekly deadline roundup  ->  drafts to Telegram
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+from . import ai, bn, content, db, discovery, poster, trust
+from .config import settings
+from .sources import Document, Source, broken_sources, domain, fetch_doc, fetch_many, load_sources, new_client
+
+log = logging.getLogger(__name__)
+
+BRAND_TAGS = ["#UniPilotGlobal", "#স্কলারশিপ", "#Scholarship", "#StudyAbroad", "#উচ্চশিক্ষা"]
+PHD_TYPES = {"phd_position", "postdoc"}
+
+
+@dataclass
+class RunReport:
+    post_ids: list[int] = field(default_factory=list)
+    plan: list[str] = field(default_factory=list)
+    discovered: int = 0
+    read: int = 0
+    skipped: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    broken: list[str] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------- planning
+def day_plan(n: int, today: date) -> list[str]:
+    shares = {}
+    for part in settings.daily_mix.split(","):
+        if ":" in part:
+            k, v = part.split(":")
+            shares[k.strip()] = float(v)
+    total = sum(shares.values()) or 1
+    raw = {k: n * v / total for k, v in shares.items()}
+    counts = {k: int(v) for k, v in raw.items()}
+    for k in sorted(raw, key=lambda k: raw[k] - counts[k], reverse=True)[: n - sum(counts.values())]:
+        counts[k] += 1
+    plan = [k for k in ("scholarship", "phd", "guide", "engage") for _ in range(counts.get(k, 0))]
+    if today.weekday() == settings.roundup_weekday and "scholarship" in plan:
+        plan[plan.index("scholarship")] = "roundup"
+    return plan
+
+
+# ---------------------------------------------------------------- helpers
+def _same_site(a: str, b: str) -> bool:
+    da, dbb = domain(a), domain(b)
+    return bool(da and dbb) and (da == dbb or da.endswith("." + dbb) or dbb.endswith("." + da))
+
+
+def bucket(facts: dict[str, Any]) -> str:
+    return "phd" if facts.get("opportunity_type") in PHD_TYPES else "scholarship"
+
+
+def validate(facts: dict[str, Any] | None, url: str, today: date, admin: bool = False) -> str | None:
+    """Reason to skip, or None if the opportunity can be posted."""
+    if not facts or facts.get("_error"):
+        return "could not read"
+    if not facts.get("is_scholarship_info") or not facts.get("name"):
+        return "no single opportunity on page"
+    if not admin and not trust.accept(url, facts.get("publisher_type")):
+        return f"not an official source ({facts.get('publisher_type', '?')})"
+    if facts.get("eligible_for_bangladesh") == "no":
+        return "not open to Bangladesh"
+    if facts.get("status") == "closed":
+        return "call closed"
+    dl = bn.parse_iso(facts.get("deadline_iso"))
+    if dl and dl < today:
+        return "deadline passed"
+    if not admin and db.recently_posted(facts["name"], facts.get("provider", ""), settings.cooldown_days):
+        return "posted recently"
+    return None
+
+
+def build_caption(post: dict[str, Any], link: str, original_post: str = "") -> str:
+    tags = list(dict.fromkeys(BRAND_TAGS + [t if t.startswith("#") else f"#{t}" for t in post.get("hashtags", [])]))
+    links = f"🔗 অফিসিয়াল লিংক: {link}" if link else ""
+    if original_post:
+        links = (links + "\n" if links else "") + f"📌 মূল পোস্ট: {original_post}"
+    parts = [
+        post.get("caption_bn", "").strip(),
+        links,
+        "⚠️ আবেদনের আগে অফিসিয়াল ওয়েবসাইটে সর্বশেষ তথ্য যাচাই করে নিন।",
+        f"আবেদন নিয়ে সাহায্য দরকার? সেশন বুক করুন 👉 {settings.site_url}\n"
+        "UniPilot Global একটি স্বাধীন গাইডেন্স প্ল্যাটফর্ম, কোনো এজেন্সি নয়।",
+        " ".join(tags[:12]),
+    ]
+    return "\n\n".join(p for p in parts if p)
+
+
+def _rank(item: tuple[Document, dict[str, Any], dict], today: date) -> tuple:
+    doc, f, row = item
+    days = bn.days_left(bn.parse_iso(f.get("deadline_iso")), today)
+    soon = 0 if (days is not None and days <= settings.deadline_alert_days) else 1
+    origin = {"admin": 0, "search": 1}.get(row.get("origin", ""), 2)
+    return (soon, 0 if f.get("status") in ("open", "upcoming") else 1,
+            0 if f.get("funding") in ("full", "salary") else 1, origin, -int(row.get("priority", 3)))
+
+
+def _png(pid: int, tpl: str, today: date) -> Path:
+    return settings.data_dir / "posters" / today.isoformat() / f"post_{pid}_{tpl}.png"
+
+
+# ---------------------------------------------------------------- fact-based posts
+async def compose_fact_post(doc: Document, facts: dict[str, Any], kind: str, today: date,
+                            template: str | None = None, post: dict | None = None, source_note: str = "") -> int:
+    facts["_kind"] = kind
+    dl = bn.parse_iso(facts.get("deadline_iso"))
+    if post is None:
+        post = await ai.compose_post(facts, today, bn.bn_date(dl) if dl else "", kind)
+        if not post:
+            raise RuntimeError("caption generation failed")
+    original = ""
+    if source_note:  # admin-supplied post (e.g. LinkedIn): show the post AND the official link if one was given
+        original = doc.url
+        link = facts.get("apply_url") if facts.get("apply_url") and facts.get("apply_url") != doc.url else ""
+    else:
+        link = facts.get("apply_url") or doc.url
+        if not _same_site(link, doc.url):
+            link = doc.url  # only link to the official site we actually read
+        facts["apply_url"] = link
+    options = poster.available_templates(facts, post, bn.days_left(dl, today))
+    tpl = template if template in options else poster.choose_template(options, db.last_templates())
+    caption = build_caption(post, link, original)
+    warnings = ""
+    if settings.verify_posts:
+        try:
+            issues = await ai.verify_post(post.get("caption_bn", ""), facts)
+            warnings = "\n".join(issues[:5])
+        except Exception:  # noqa: BLE001
+            log.exception("verify failed")
+    sid = db.upsert_scholarship(facts, doc.url)
+    pid = db.create_post(sid, tpl, "", caption, post, kind=kind, warnings=warnings)
+    png = _png(pid, tpl, today)
+    await poster.render([(tpl, poster.build_context(tpl, facts, post, today, doc.url), png)])
+    db.update_post(pid, poster_path=str(png))
+    return pid
+
+
+async def make_fact_posts(need: dict[str, int], today: date, rep: RunReport, progress=None) -> list[int]:
+    if not sum(need.values()):
+        return []
+    srcs = {s.name: s for s in load_sources()}
+    rows = []
+    for kind, k in need.items():
+        if k:
+            rows += [dict(r) for r in db.backlog_take((kind,), k * 2 + 2)]
+    items = [(r["url"], srcs.get(r["source"]) or Source(name=r["source"] or "web", url=r["url"], hint=r["kind"])) for r in rows]
+    docs = {d.url: d for d in await fetch_many(items)}
+    rep.read += len(docs)
+    for r in rows:
+        if r["url"] not in docs:
+            db.backlog_mark(r["url"], "failed", "could not open")
+            if r["origin"] == "source":
+                db.record_fetch(r["url"], ok=False)
+        elif r["origin"] == "source":
+            db.record_fetch(r["url"], ok=True)
+
+    sem = asyncio.Semaphore(3)
+
+    async def extract(r):
+        doc = docs[r["url"]]
+        async with sem:
+            try:
+                return doc, await ai.extract_facts(doc.text, doc.url, doc.source.name, today), r
+            except Exception as e:  # noqa: BLE001
+                log.exception("extract failed %s", doc.url)
+                return doc, {"_error": str(e)}, r
+
+    results = await asyncio.gather(*(extract(r) for r in rows if r["url"] in docs))
+    good: dict[str, list] = {"scholarship": [], "phd": []}
+    seen: set[str] = set()
+    for doc, facts, r in results:
+        reason = validate(facts, doc.url, today, admin=r["origin"] == "admin")
+        key = db.make_key((facts or {}).get("name", ""), (facts or {}).get("provider", ""))
+        if not reason and key in seen:
+            reason = "duplicate"
+        if reason:
+            db.backlog_mark(doc.url, "rejected", reason)
+            rep.skipped.append(f"{(r['title'] or doc.source.name)[:50]}: {reason}")
+            continue
+        seen.add(key)
+        facts["_kind"] = bucket(facts)
+        db.upsert_scholarship(facts, doc.url)  # remember verified facts (deadlines feed the weekly roundup)
+        good[bucket(facts)].append((doc, facts, r))
+
+    for b in good:
+        good[b].sort(key=lambda it: _rank(it, today))
+    # fill each bucket; if one is short, the other fills in
+    chosen: list[tuple[str, tuple]] = []
+    for b in ("scholarship", "phd"):
+        chosen += [(b, it) for it in good[b][: need.get(b, 0)]]
+    short = sum(need.values()) - len(chosen)
+    if short > 0:
+        rest = [(b, it) for b in good for it in good[b][need.get(b, 0):]]
+        chosen += rest[:short]
+
+    if progress and chosen:
+        await progress(f"✍️ {len(chosen)}টি স্কলারশিপ/পজিশনের পোস্ট লিখছি ও যাচাই করছি…")
+    out = []
+    for b, (doc, facts, r) in chosen:
+        try:
+            pid = await compose_fact_post(doc, facts, b, today)
+            db.backlog_mark(doc.url, "done")
+            out.append(pid)
+        except Exception as e:  # noqa: BLE001
+            log.exception("compose failed")
+            rep.skipped.append(f"{facts.get('name', '')[:50]}: {e}")
+    return out
+
+
+# ---------------------------------------------------------------- evergreen posts
+async def make_evergreen_post(kind: str, topic: str | None = None, story_text: str | None = None) -> int:
+    today = datetime.now(settings.timezone).date()
+    if kind == "story":
+        post, caption = await content.make_story(story_text or "")
+    else:
+        post, caption, topic = await content.make_evergreen(kind, topic)
+        post["_topic"] = topic
+    tpl = content.TEMPLATE_FOR[kind]
+    pid = db.create_post(None, tpl, "", caption, post, kind=kind)
+    png = _png(pid, tpl, today)
+    await poster.render([(tpl, poster.evergreen_context(tpl, kind, post), png)])
+    db.update_post(pid, poster_path=str(png))
+    return pid
+
+
+async def make_roundup_post(today: date) -> int | None:
+    made = content.make_roundup(today)
+    if not made:
+        return None
+    post, caption = made
+    pid = db.create_post(None, "roundup", "", caption, post, kind="roundup")
+    png = _png(pid, "roundup", today)
+    await poster.render([("roundup", poster.evergreen_context("roundup", "roundup", post), png)])
+    db.update_post(pid, poster_path=str(png))
+    return pid
+
+
+# ---------------------------------------------------------------- the daily run
+async def run_daily(n: int | None = None, progress=None) -> RunReport:
+    n = n or settings.posts_per_day
+    today = datetime.now(settings.timezone).date()
+    rep = RunReport(plan=day_plan(n, today))
+    if progress:
+        await progress("🔎 নতুন সুযোগ খুঁজছি: অফিসিয়াল সোর্স, ক্যাটালগ, জব বোর্ড ও ওয়েব সার্চ…")
+    try:
+        disc = await discovery.run_discovery(today)
+        rep.discovered = disc.new_items
+        rep.notes += disc.notes
+    except Exception as e:  # noqa: BLE001
+        log.exception("discovery failed")
+        rep.notes.append(f"ডিসকভারি সমস্যা: {e}")
+
+    need = {"scholarship": rep.plan.count("scholarship"), "phd": rep.plan.count("phd")}
+    rep.post_ids += await make_fact_posts(need, today, rep, progress)
+
+    if "roundup" in rep.plan:
+        pid = await make_roundup_post(today)
+        if pid:
+            rep.post_ids.append(pid)
+        else:
+            rep.notes.append("রাউন্ডআপের জন্য যথেষ্ট ডেডলাইন নেই, বদলে একটি গাইড পোস্ট।")
+            rep.plan.append("guide")
+
+    day = today.toordinal()
+    for i, slot in enumerate(s for s in rep.plan if s in ("guide", "engage")):
+        kinds = content.GUIDE_KINDS if slot == "guide" else content.ENGAGE_KINDS
+        kind = kinds[(day + i) % len(kinds)]
+        try:
+            rep.post_ids.append(await make_evergreen_post(kind))
+        except Exception as e:  # noqa: BLE001
+            log.exception("evergreen failed")
+            rep.skipped.append(f"{kind}: {e}")
+
+    # top up with evergreen posts if fact posts fell short
+    missing = n - len(rep.post_ids)
+    for i in range(max(0, missing)):
+        try:
+            rep.post_ids.append(await make_evergreen_post(["guide", "myth", "quiz"][i % 3]))
+        except Exception as e:  # noqa: BLE001
+            rep.skipped.append(f"top-up: {e}")
+    rep.broken = [s.name for s in broken_sources(load_sources())]
+    return rep
+
+
+# ---------------------------------------------------------------- admin input (links, LinkedIn text, stories)
+LINK_RX = re.compile(r"https?://\S+")
+
+
+async def from_admin(text: str) -> tuple[int | None, str]:
+    """Build a post from something the admin sent: a URL, or pasted text (e.g. a professor's LinkedIn post) with an optional URL.
+    Returns (post_id, message)."""
+    today = datetime.now(settings.timezone).date()
+    urls = LINK_RX.findall(text)
+    url = urls[0].rstrip(").,") if urls else ""
+    pasted = LINK_RX.sub("", text).strip()
+    linkedin = "linkedin.com" in url
+    if url and not linkedin and len(pasted) < 200:
+        async with new_client() as client:
+            doc = await fetch_doc(client, url, Source(name="Admin link", url=url))
+        if not doc:
+            return None, "পেজটা খুলতে পারিনি। পোস্টের লেখাটা কপি করে লিংকসহ পাঠান।"
+    elif len(pasted) >= 120:
+        doc = Document(Source(name="Admin text", url=url), url or "", "", pasted[:18000], "")
+    elif linkedin:
+        return None, ("LinkedIn পড়তে লগইন লাগে, তাই আমি নিজে খুলতে পারি না। "
+                      "পোস্টের পুরো লেখাটা কপি করে, লিংকসহ একসাথে পাঠান।")
+    else:
+        return None, "একটা লিংক অথবা পোস্টের পুরো লেখা পাঠান।"
+
+    facts = await ai.extract_facts(doc.text, doc.url or "(pasted by admin)", doc.source.name, today)
+    reason = validate(facts, doc.url, today, admin=True)
+    if reason:
+        return None, f"এটা থেকে পোস্ট বানানো গেল না: {reason}"
+    if not doc.url:
+        doc.url = facts.get("apply_url") or ""
+    if not doc.url:
+        return None, "লিংক পাইনি। পোস্টে অফিসিয়াল লিংক থাকতে হবে, লিংকসহ আবার পাঠান।"
+    note = "original" if (linkedin or not _same_site(doc.url, facts.get("apply_url") or doc.url)) and len(pasted) >= 120 else ""
+    pid = await compose_fact_post(doc, facts, bucket(facts), today, source_note=note)
+    return pid, "✅ ড্রাফট তৈরি হয়েছে।"
+
+
+# ---------------------------------------------------------------- button actions
+async def redo_post(post_id: int, new_caption: bool = False, new_design: bool = False) -> int:
+    row = db.get_post(post_id)
+    if not row:
+        raise ValueError("post not found")
+    kind = row["kind"] or "scholarship"
+    today = datetime.now(settings.timezone).date()
+    old = json.loads(row["poster_json"])
+    db.update_post(post_id, status="skipped")
+    if kind in ("guide", "myth", "poll", "quiz"):
+        return await make_evergreen_post(kind, topic=None if new_design else old.get("_topic"))
+    if kind == "roundup":
+        return await make_roundup_post(today) or post_id
+    if kind == "story":
+        raise ValueError("story: please send the story again with /story")
+    facts = db.get_scholarship(row["scholarship_id"]) or {}
+    src_url = facts.get("_source_url", "")
+    clean = {k: v for k, v in facts.items() if not k.startswith("_")}
+    doc = Document(Source(name=clean.get("provider", ""), url=src_url), src_url, "", "", "")
+    template = row["template"]
+    if new_design:
+        dl = bn.parse_iso(clean.get("deadline_iso"))
+        clean["_kind"] = kind
+        opts = poster.available_templates(clean, old, bn.days_left(dl, today))
+        i = opts.index(template) if template in opts else -1
+        template = opts[(i + 1) % len(opts)]
+    return await compose_fact_post(doc, clean, kind, today, template=template, post=None if new_caption else old)
+
+
+def set_caption(post_id: int, text: str) -> None:
+    db.update_post(post_id, caption=text)

@@ -1,0 +1,8 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data        # database + posters survive restarts
+      - ./config:/app/config    # sources.yaml, editable from Telegram too

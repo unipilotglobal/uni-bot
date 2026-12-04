@@ -66,7 +66,7 @@ def bucket(facts: dict[str, Any]) -> str:
 def validate(facts: dict[str, Any] | None, url: str, today: date, admin: bool = False) -> str | None:
     """Reason to skip, or None if the opportunity can be posted."""
     if not facts or facts.get("_error"):
-        return "could not read"
+        return "could not read" + (f" ({facts['_error'][:90]})" if facts and facts.get("_error") else "")
     if not facts.get("is_scholarship_info") or not facts.get("name"):
         return "no single opportunity on page"
     if not admin and not trust.accept(url, facts.get("publisher_type")):

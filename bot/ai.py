@@ -17,7 +17,9 @@ from anthropic import AsyncAnthropic
 
 from .config import settings
 
+import asyncio as _asyncio
 log = logging.getLogger(__name__)
+_AI_SEM = _asyncio.Semaphore(2)  # free tiers allow only a few parallel requests
 _client: AsyncAnthropic | None = None
 _oai = None
 
@@ -61,34 +63,68 @@ async def _tool_call(system: str, user: str, tool: dict, max_tokens: int = 2500,
 
     fn = {"type": "function", "function": {"name": tool["name"], "description": tool["description"],
                                            "parameters": tool["input_schema"]}}
-    from openai import BadRequestError
-    choices = [{"type": "function", "function": {"name": tool["name"]}}, "required", "required"]
+    choices = [{"type": "function", "function": {"name": tool["name"]}}, "required", None]
+    last_err = ""
     for choice in choices:
-        try:
-            resp = await oai().chat.completions.create(
-                model=model, max_tokens=min(max_tokens, 4000),
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-                tools=[fn], tool_choice=choice,
-            )
-        except BadRequestError as e:  # provider does not support this tool_choice form
-            log.warning("tool_choice %s refused: %s", choice, str(e)[:120])
-            continue
-        msg = resp.choices[0].message
-        if msg.tool_calls:
+        body = {"model": model, "max_tokens": min(max_tokens, 4000),
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                "tools": [fn]}
+        if choice:
+            body["tool_choice"] = choice
+        else:  # last try: ask for plain JSON
+            body.pop("tools")
+            body["messages"][0]["content"] += ("\n\nAnswer ONLY with one JSON object matching this schema: "
+                                               + json.dumps(tool["input_schema"], ensure_ascii=False))
+        data, last_err = await _post_chat(body)
+        if data is None:
+            if last_err.startswith("400"):
+                continue  # this provider does not accept this tool_choice form
+            raise RuntimeError(last_err)
+        msg = (data.get("choices") or [{}])[0].get("message") or {}
+        for call in msg.get("tool_calls") or []:
             try:
-                return json.loads(msg.tool_calls[0].function.arguments)
+                return json.loads(call["function"]["arguments"])
+            except (KeyError, json.JSONDecodeError):
+                log.warning("bad JSON in tool call, retrying")
+        txt = (msg.get("content") or "").strip()
+        if "{" in txt:
+            try:
+                return json.loads(txt[txt.index("{"): txt.rindex("}") + 1])
             except json.JSONDecodeError:
-                log.warning("bad JSON from model, retrying")
+                pass
+        last_err = f"no usable answer: {txt[:120]!r}"
+    raise RuntimeError(last_err or "no answer")
+
+
+async def _post_chat(body: dict) -> tuple[dict | None, str]:
+    """POST an OpenAI-style chat request to GitHub Models / Gemini. Returns (json, error)."""
+    import asyncio
+    import httpx
+    if settings.ai_provider == "github":
+        url = "https://models.github.ai/inference/chat/completions"
+        key = settings.github_token
+        headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    else:
+        url = OPENAI_COMPATIBLE["gemini"].rstrip("/") + "/chat/completions"
+        key = settings.gemini_key
+        headers = {}
+    headers |= {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    async with _AI_SEM:
+        for attempt in range(5):
+            async with httpx.AsyncClient(timeout=120) as c:
+                r = await c.post(url, json=body, headers=headers)
+            if r.status_code == 429 or r.status_code >= 500:
+                wait = min(int(r.headers.get("retry-after", "0") or 0) or 15 * (attempt + 1), 90)
+                log.warning("AI %s, waiting %ss", r.status_code, wait)
+                await asyncio.sleep(wait)
                 continue
-        # some models answer in plain JSON text instead
-        txt = (msg.content or "").strip().strip("`")
-        if txt.startswith("json"):
-            txt = txt[4:]
-        try:
-            return json.loads(txt[txt.index("{"): txt.rindex("}") + 1])
-        except (ValueError, json.JSONDecodeError):
-            continue
-    return None
+            if r.status_code != 200:
+                return None, f"{r.status_code} {r.text[:200]}"
+            try:
+                return r.json(), ""
+            except ValueError:
+                return None, f"not JSON ({r.headers.get('content-type')}): {r.text[:200]}"
+        return None, "429 rate limit: the free daily/minute limit was reached"
 
 
 STYLE_BN = """Write in natural, warm Bengali, like a helpful senior who studied abroad. Clear, trustworthy, attractive, never clickbait.

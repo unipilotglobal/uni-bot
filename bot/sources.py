@@ -20,8 +20,10 @@ from .config import settings
 log = logging.getLogger(__name__)
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; UniPilotScholarshipBot/2.0; +https://unipilotglobal.com)",
-    "Accept-Language": "en;q=0.9",
+    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                   "Chrome/131.0 Safari/537.36"),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
 }
 MAX_TEXT = 18000 if settings.ai_provider == "anthropic" else 11000  # characters sent to the AI per page
 SKIP_DOMAINS = ("facebook.com", "twitter.com", "x.com", "linkedin.com", "youtube.com", "instagram.com",
@@ -197,10 +199,18 @@ async def harvest_source(client: httpx.AsyncClient, src: Source) -> list[tuple[s
 
 
 async def fetch_doc(client: httpx.AsyncClient, url: str, src: Source) -> Document | None:
-    html = await get_html(client, url)
-    if html is None:
-        return None
-    title, text = html_to_text(html)
+    from . import websearch
+    cached = db.cache_get(url)  # text the search service already read for us
+    if cached:
+        title, text = cached
+        text = text[:MAX_TEXT]
+    else:
+        html = await get_html(client, url)
+        title, text = html_to_text(html) if html else ("", "")
+        if len(text) < 300 and websearch.enabled():  # site blocks us (or needs JavaScript): let the search service read it
+            got = await websearch.extract(url)
+            if got:
+                title, text = got[0], got[1][:MAX_TEXT]
     if len(text) < 300:
         return None
     return Document(src, url, title, text, hashlib.sha1(text.encode()).hexdigest())

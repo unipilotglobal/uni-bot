@@ -64,6 +64,3 @@ sources:
   # ---------- PhD, MSCA and research positions (job boards of official/academic employers) ----------
   - {name: EURAXESS MSCA positions, url: "https://euraxess.ec.europa.eu/jobs/search?keywords=MSCA", country: EU, kind: listing, follow: "euraxess\\.ec\\.europa\\.eu/jobs/\\d+", hint: phd, priority: 5}
   - {name: EURAXESS doctoral networks, url: "https://euraxess.ec.europa.eu/jobs/search?keywords=doctoral%20network", country: EU, kind: listing, follow: "euraxess\\.ec\\.europa\\.eu/jobs/\\d+", hint: phd, priority: 4}
-  - {name: FindAPhD (open to non-EU), url: "https://www.findaphd.com/phds/non-eu-students/", country: EU, kind: listing, follow: "findaphd\\.com/phds/project/", hint: phd, priority: 4}
-  - {name: jobs.ac.uk PhDs, url: "https://www.jobs.ac.uk/phd", country: GB, kind: listing, follow: "jobs\\.ac\\.uk/job/", hint: phd, priority: 3}
-  - {name: Academic Positions PhD, url: "https://academicpositions.com/jobs/position/phd", country: EU, kind: listing, follow: "academicpositions\\.com/ad/", hint: phd, priority: 3}

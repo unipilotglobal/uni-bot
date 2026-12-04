@@ -12,7 +12,7 @@ from datetime import date, datetime
 
 import yaml
 
-from . import ai, db, trust
+from . import ai, db, trust, websearch
 from .config import settings
 from .sources import harvest_source, load_sources, new_client
 
@@ -41,6 +41,21 @@ def _queries(today: date) -> dict[str, list[str]]:
         start = (day * k) % len(qs)
         picked = [qs[(start + i) % len(qs)] for i in range(min(k, len(qs)))]
         out[kind] = [q.format(year=today.year, next_year=today.year + 1) for q in picked]
+    return out
+
+
+def _free_queries(today: date) -> list[tuple[str, str, int, str]]:
+    cfg = yaml.safe_load((settings.root / "config" / "discovery.yaml").read_text(encoding="utf-8")) or {}
+    out = []
+    day = today.toordinal()
+    for group, g in (cfg.get("free_search") or {}).items():
+        qs, k = g.get("queries") or [], int(g.get("per_day", 1))
+        if not qs:
+            continue
+        start = (day * k) % len(qs)
+        for i in range(min(k, len(qs))):
+            q = qs[(start + i) % len(qs)].format(year=today.year, next_year=today.year + 1)
+            out.append((group, g.get("kind", "phd"), int(g.get("priority", 4)), q))
     return out
 
 
@@ -90,6 +105,20 @@ async def run_discovery(today: date, progress=None) -> DiscoveryReport:
                     continue
                 if db.backlog_add(url, it.get("title", ""), it.get("kind", kind), "web search", "search", 4):
                     rep.from_search += 1
+
+    # 4) free setup: Tavily web search (USA/Canada RA/TA, PhD boards, professors' LinkedIn posts)
+    elif websearch.enabled():
+        n = 0
+        for group, kind, priority, q in _free_queries(today):
+            for it in await websearch.search(q):
+                url = it["url"]
+                if trust.is_blocked(url):
+                    continue
+                origin = "lead" if "linkedin.com" in url else "search"
+                if db.backlog_add(url, it.get("title", ""), kind, f"web search ({group})", origin, priority):
+                    rep.from_search += 1
+            n += 1
+        rep.notes.append(f"ওয়েব সার্চ: {n}টি সার্চ, নতুন {rep.from_search}টি লিংক")
 
     rep.new_items = rep.from_search + rep.from_catalogues + rep.from_listings
     db.kv_set("last_discovery", datetime.now(settings.timezone).isoformat(timespec="minutes"))

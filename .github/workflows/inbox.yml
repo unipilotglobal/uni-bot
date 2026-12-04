@@ -29,14 +29,15 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           ADMIN_CHAT_IDS: ${{ secrets.ADMIN_CHAT_IDS }}
-          AI_PROVIDER: ${{ vars.AI_PROVIDER || 'github' }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER || 'gemini' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           POSTS_PER_DAY: ${{ vars.POSTS_PER_DAY || '6' }}
-          DAILY_MIX: ${{ vars.DAILY_MIX || 'scholarship:3,phd:1,guide:1,engage:1' }}
+          DAILY_MIX: ${{ vars.DAILY_MIX || 'scholarship:2,phd:2,guide:1,engage:1' }}
       - name: Save the bot's memory
         if: always()
         run: |

@@ -49,11 +49,11 @@ The bot can run at zero cost:
 
 | Part | Free option |
 |---|---|
-| AI that reads pages and writes Bengali posts | **GitHub Models** (`AI_PROVIDER=github`), free with any GitHub account, rate-limited. Or Gemini free tier (`AI_PROVIDER=gemini`). |
+| AI that reads pages and writes Bengali posts | **Gemini free tier** (`AI_PROVIDER=gemini`): a free key from aistudio.google.com/apikey, no card. (GitHub Models was retired by GitHub on 30 July 2026.) |
 | Server | **GitHub Actions**: GitHub runs the bot on a timetable. |
 | Telegram, Facebook posting, posters | Already free. |
 
-**What you give up compared with paid Claude:** no web search (the bot still reads the 36 official sources, all Erasmus Mundus programmes, EURAXESS, FindAPhD, jobs.ac.uk, Academic Positions and any link you send it); slightly weaker Bengali; daily limits (about 150 requests for the reading model and 50 for the writing model, which is enough for 6 posts a day). GitHub can change the free limits at any time.
+**What you give up compared with paid Claude:** no web search (the bot still reads the 36 official sources, all Erasmus Mundus programmes, EURAXESS, FindAPhD, jobs.ac.uk, Academic Positions and any link you send it); daily and per-minute limits (enough for 6 posts a day; the bot waits and retries when it hits them). Google can change the free limits at any time.
 
 **How it behaves on GitHub:** every morning at 07:30 Dhaka time it makes the day's drafts and sends them to your Telegram. It "wakes up" every hour from 08:05 to 23:05 to answer your messages and button taps (✅ approve, 🔁, 🎨, ✏️). So an approval is handled within an hour, or immediately if you press **Run workflow** on the "Telegram inbox" workflow.
 
@@ -64,6 +64,7 @@ The bot can run at zero cost:
 4. **Settings → Secrets and variables → Actions → New repository secret**, add:
    - `TELEGRAM_BOT_TOKEN`: from @BotFather
    - `ADMIN_CHAT_IDS`: your Telegram id (step 6 shows how to get it; you can add this secret later)
+   - `GEMINI_API_KEY`: from aistudio.google.com/apikey (Create API key)
    - optional: `FB_PAGE_ID`, `FB_PAGE_TOKEN` (see section 4)
 5. **Settings → Actions → General → Workflow permissions →** choose **Read and write permissions** → Save.
 6. Send `/myid` to your bot in Telegram. Open **Actions → Telegram inbox → Run workflow**. After 2–3 minutes the bot replies with your id. Save it as the `ADMIN_CHAT_IDS` secret.
@@ -76,8 +77,21 @@ Good to know:
 - GitHub pauses timetabled workflows in public repos after 60 days without repository activity. The bot's own memory saves count as commits; if a workflow is ever paused, open Actions and click **Enable workflow**.
 - `/settime` does not work in GitHub mode (edit the cron line instead). Everything else works.
 
+
+### Free web search (recommended): Tavily
+Some job boards (FindAPhD, jobs.ac.uk, Academic Positions) block the bot's own requests, and LinkedIn cannot be read directly.
+With a free **Tavily** key the bot searches the web every day (USA/Canada RA/TA/GA positions, PhD boards, professors' LinkedIn posts)
+and Tavily's servers read those pages for it. LinkedIn posts are only leads: the bot opens the official page the post links to and checks the facts there.
+1. Sign up at **app.tavily.com** (free plan: 1,000 searches a month, no card) and copy your API key (starts with `tvly-`).
+2. GitHub → Settings → Secrets and variables → Actions → New repository secret: `TAVILY_API_KEY`.
+The bot uses about 20 of the 1,000 monthly credits a day. Search topics are in `config/discovery.yaml` (section `free_search`).
+
+### Automatic Facebook posting after ✅
+When `FB_PAGE_ID` and `FB_PAGE_TOKEN` are set, tapping ✅ in Telegram schedules the post on your Page at the next free time slot
+(12:30, 15:30, 19:30, 21:00, 22:30 Dhaka time). See section 4 for how to get a Page token that does not expire.
+
 ### Free on your own PC instead
-Put `AI_PROVIDER=github` and a token in `.env`: github.com → Settings → Developer settings → Fine-grained tokens → Generate, with the **Models: read** permission. Then run `python run.py` as in section 2. Replies are instant, but the PC has to stay on.
+Put `AI_PROVIDER=gemini` and your `GEMINI_API_KEY` in `.env`. Then run `python run.py` as in section 2. Replies are instant, but the PC has to stay on.
 
 ## 1. What you need (paid Claude version, or PC)
 

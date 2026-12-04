@@ -28,6 +28,8 @@ class Settings:
     # GitHub Models: inside GitHub Actions the built-in GITHUB_TOKEN works; on a PC use a fine-grained token with "Models: read"
     github_token: str = os.getenv("GITHUB_MODELS_TOKEN") or os.getenv("GITHUB_TOKEN", "")
     gemini_key: str = os.getenv("GEMINI_API_KEY", "")
+    # Free web search (Tavily, 1,000 searches/month): finds USA/Canada RA/TA, PhD boards, LinkedIn posts
+    tavily_key: str = os.getenv("TAVILY_API_KEY", "")
     # Model for reading pages / fact-checks (many calls) and for writing Bengali posts (few calls)
     model_fast: str = os.getenv("MODEL_FAST", "")
     model_writer: str = os.getenv("MODEL_WRITER", "")
@@ -41,7 +43,7 @@ class Settings:
     # Facebook Page (optional: without it you post manually)
     fb_page_id: str = os.getenv("FB_PAGE_ID", "")
     fb_page_token: str = os.getenv("FB_PAGE_TOKEN", "")
-    fb_graph_version: str = os.getenv("FB_GRAPH_VERSION", "v23.0")
+    fb_graph_version: str = os.getenv("FB_GRAPH_VERSION", "v26.0")
     # Posting slots (Dhaka time). Approved posts are scheduled into the next free slot.
     # Leave empty to publish immediately on approval.
     fb_slots: list[str] = field(default_factory=lambda: _list("FB_POST_SLOTS", "12:30,15:30,19:30,21:00,22:30"))
@@ -51,7 +53,7 @@ class Settings:
     daily_time: str = os.getenv("DAILY_TIME", "08:00")
     posts_per_day: int = int(os.getenv("POSTS_PER_DAY", "6"))
     # What a normal day looks like. The numbers are shares of POSTS_PER_DAY.
-    daily_mix: str = os.getenv("DAILY_MIX", "scholarship:3,phd:1,guide:1,engage:1")
+    daily_mix: str = os.getenv("DAILY_MIX", "scholarship:2,phd:2,guide:1,engage:1")
     roundup_weekday: int = int(os.getenv("ROUNDUP_WEEKDAY", "4"))  # 0=Mon ... 4=Fri
     cooldown_days: int = int(os.getenv("REPOST_COOLDOWN_DAYS", "45"))
     deadline_alert_days: int = int(os.getenv("DEADLINE_ALERT_DAYS", "21"))

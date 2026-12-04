@@ -58,6 +58,12 @@ CREATE TABLE IF NOT EXISTS topics_used (
     topic TEXT PRIMARY KEY,
     used_at TEXT
 );
+CREATE TABLE IF NOT EXISTS page_cache (
+    url TEXT PRIMARY KEY,
+    title TEXT,
+    text TEXT,
+    saved_at TEXT
+);
 CREATE TABLE IF NOT EXISTS kv (
     k TEXT PRIMARY KEY,
     v TEXT
@@ -278,3 +284,24 @@ def upcoming_deadlines(today_iso: str, until_iso: str, limit: int = 8) -> list[d
         d["_source_url"] = r["source_url"]
         out.append(d)
     return out
+
+
+# ---------------------------------------------------------------- page text read by the search service
+def cache_put(url: str, title: str, text: str) -> None:
+    with connect() as con:
+        con.execute("INSERT INTO page_cache(url,title,text,saved_at) VALUES(?,?,?,?) ON CONFLICT(url) DO UPDATE SET "
+                    "title=excluded.title, text=excluded.text, saved_at=excluded.saved_at", (url, title, text[:60000], now()))
+
+
+def cache_get(url: str, max_age_days: int = 10) -> tuple[str, str] | None:
+    with connect() as con:
+        row = con.execute("SELECT title, text, saved_at FROM page_cache WHERE url=?", (url,)).fetchone()
+        con.execute("DELETE FROM page_cache WHERE saved_at < ?", (_days_ago(30),))
+    if not row or row[2] < _days_ago(max_age_days):
+        return None
+    return row[0] or "", row[1] or ""
+
+
+def _days_ago(n: int) -> str:
+    from datetime import timedelta
+    return (datetime.now(settings.timezone) - timedelta(days=n)).isoformat(timespec="seconds")

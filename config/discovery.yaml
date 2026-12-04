@@ -27,3 +27,52 @@ phd:
   - "research assistant PhD position Japan Korea MEXT GKS lab {year}"
   - "PhD position materials science chemistry engineering funded {year}"
   - "PhD position computer science AI funded international {year}"
+
+# ---------------------------------------------------------------------------
+# FREE SETUP (Gemini + Tavily search). Used when TAVILY_API_KEY is set and Claude web search is off.
+# Tavily's free plan = 1,000 searches a month. With the numbers below the bot uses about 12 a day.
+# Each group: how many of its queries to run per day (they rotate), and what the results are.
+# LinkedIn results are leads only: the bot opens the official page the post links to and checks it there.
+free_search:
+  usa_canada:
+    per_day: 4
+    kind: phd
+    priority: 6
+    queries:
+      - "fully funded PhD position graduate research assistantship fall {next_year} international students site:.edu"
+      - "graduate assistantship tuition waiver stipend master's international students {next_year} site:.edu"
+      - "PhD students wanted lab openings fall {next_year} research assistant funding professor site:.edu"
+      - "funded thesis-based MSc research assistantship supervisor seeking graduate students {next_year} site:.ca"
+      - "graduate student positions available fully funded PhD MASc {next_year} lab site:.ca"
+      - "teaching assistantship PhD funding package international students {next_year} university USA"
+      - "Canada funded master's PhD position professor recruiting graduate students {next_year}"
+      - "USA PhD position research assistantship engineering chemistry computer science {next_year} apply"
+  linkedin:
+    per_day: 3
+    kind: phd
+    priority: 6
+    queries:
+      - "site:linkedin.com/posts fully funded PhD position research assistantship USA"
+      - "site:linkedin.com/posts PhD position funded Canada professor graduate students"
+      - "site:linkedin.com/posts hiring PhD students fully funded lab"
+      - "site:linkedin.com/posts MSCA doctoral network PhD positions open"
+      - "site:linkedin.com/posts graduate research assistant position fall {next_year}"
+  phd_boards:
+    per_day: 3
+    kind: phd
+    priority: 5
+    queries:
+      - "site:findaphd.com fully funded PhD international students {next_year}"
+      - "site:jobs.ac.uk PhD studentship international applicants funded"
+      - "site:academicpositions.com PhD position fully funded"
+      - "site:euraxess.ec.europa.eu doctoral candidate position funded"
+      - "site:findaphd.com funded PhD project open to international students"
+  scholarships:
+    per_day: 2
+    kind: scholarship
+    priority: 4
+    queries:
+      - "fully funded master's scholarship international students applications open {next_year}"
+      - "government scholarship Bangladeshi students {next_year} apply"
+      - "university scholarship international students USA Canada {next_year} deadline"
+      - "fully funded scholarship developing countries master's {next_year} call open"

@@ -63,13 +63,15 @@ def bucket(facts: dict[str, Any]) -> str:
     return "phd" if facts.get("opportunity_type") in PHD_TYPES else "scholarship"
 
 
-def validate(facts: dict[str, Any] | None, url: str, today: date, admin: bool = False) -> str | None:
+def validate(facts: dict[str, Any] | None, url: str, today: date, admin: bool = False,
+             vouched: bool = False) -> str | None:
     """Reason to skip, or None if the opportunity can be posted."""
     if not facts or facts.get("_error"):
         return "could not read" + (f" ({facts['_error'][:90]})" if facts and facts.get("_error") else "")
     if not facts.get("is_scholarship_info") or not facts.get("name"):
         return "no single opportunity on page"
-    if not admin and not trust.accept(url, facts.get("publisher_type")):
+    # vouched = linked from an official catalogue (e.g. EACEA Erasmus Mundus catalogue -> the programme's own site)
+    if not admin and not vouched and not trust.accept(url, facts.get("publisher_type")):
         return f"not an official source ({facts.get('publisher_type', '?')})"
     if facts.get("eligible_for_bangladesh") == "no":
         return "not open to Bangladesh"
@@ -103,7 +105,7 @@ def _rank(item: tuple[Document, dict[str, Any], dict], today: date) -> tuple:
     doc, f, row = item
     days = bn.days_left(bn.parse_iso(f.get("deadline_iso")), today)
     soon = 0 if (days is not None and days <= settings.deadline_alert_days) else 1
-    origin = {"admin": 0, "search": 1}.get(row.get("origin", ""), 2)
+    origin = {"admin": 0, "search": 1, "lead": 1}.get(row.get("origin", ""), 2)
     return (soon, 0 if f.get("status") in ("open", "upcoming") else 1,
             0 if f.get("funding") in ("full", "salary") else 1, origin, -int(row.get("priority", 3)))
 
@@ -130,6 +132,7 @@ async def compose_fact_post(doc: Document, facts: dict[str, Any], kind: str, tod
         if not _same_site(link, doc.url):
             link = doc.url  # only link to the official site we actually read
         facts["apply_url"] = link
+        original = facts.get("_original_post", "")  # e.g. the professor's LinkedIn post that led us here
     options = poster.available_templates(facts, post, bn.days_left(dl, today))
     tpl = template if template in options else poster.choose_template(options, db.last_templates())
     caption = build_caption(post, link, original)
@@ -146,6 +149,24 @@ async def compose_fact_post(doc: Document, facts: dict[str, Any], kind: str, tod
     await poster.render([(tpl, poster.build_context(tpl, facts, post, today, doc.url), png)])
     db.update_post(pid, poster_path=str(png))
     return pid
+
+
+async def _follow_lead(doc: Document, facts: dict | None, r: dict, today: date):
+    """A professor's LinkedIn post is only a lead: open the official page it links to and use that instead."""
+    link = (facts or {}).get("apply_url") or ""
+    if facts and not facts.get("_error") and link.startswith("http") and "linkedin.com" not in link:
+        found = await fetch_many([(link, Source(name=doc.source.name, url=link, hint=r["kind"]))])
+        if found:
+            official = found[0]
+            try:
+                f2 = await ai.extract_facts(official.text, official.url, doc.source.name, today)
+            except Exception as e:  # noqa: BLE001
+                f2 = {"_error": str(e)}
+            if f2 and not f2.get("_error"):
+                f2["_original_post"] = doc.url
+                db.backlog_mark(doc.url, "done")
+                return official, f2, dict(r, origin="search")
+    return doc, {"_error": "LinkedIn post without an official page that opens"}, r
 
 
 async def make_fact_posts(need: dict[str, int], today: date, rep: RunReport, progress=None) -> list[int]:
@@ -179,10 +200,12 @@ async def make_fact_posts(need: dict[str, int], today: date, rep: RunReport, pro
                 return doc, {"_error": str(e)}, r
 
     results = await asyncio.gather(*(extract(r) for r in rows if r["url"] in docs))
+    results = [await _follow_lead(doc, facts, r, today) if r["origin"] == "lead" else (doc, facts, r)
+               for doc, facts, r in results]
     good: dict[str, list] = {"scholarship": [], "phd": []}
     seen: set[str] = set()
     for doc, facts, r in results:
-        reason = validate(facts, doc.url, today, admin=r["origin"] == "admin")
+        reason = validate(facts, doc.url, today, admin=r["origin"] == "admin", vouched=r["origin"] == "catalogue")
         key = db.make_key((facts or {}).get("name", ""), (facts or {}).get("provider", ""))
         if not reason and key in seen:
             reason = "duplicate"

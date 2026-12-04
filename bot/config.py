@@ -23,8 +23,8 @@ class Settings:
     telegram_token: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
     admin_ids: list[int] = field(default_factory=lambda: [int(x) for x in _list("ADMIN_CHAT_IDS")])
 
-    # AI provider: github (free, GitHub Models) | gemini (free tier) | anthropic (Claude, paid, best + web search)
-    ai_provider: str = os.getenv("AI_PROVIDER", "github").lower()
+    # AI provider: gemini (free tier, Google AI Studio key) | github (GitHub Models, retired 30 July 2026) | gemini (free tier) | anthropic (Claude, paid, best + web search)
+    ai_provider: str = os.getenv("AI_PROVIDER", "gemini").lower()
     # GitHub Models: inside GitHub Actions the built-in GITHUB_TOKEN works; on a PC use a fine-grained token with "Models: read"
     github_token: str = os.getenv("GITHUB_MODELS_TOKEN") or os.getenv("GITHUB_TOKEN", "")
     gemini_key: str = os.getenv("GEMINI_API_KEY", "")
@@ -83,7 +83,7 @@ class Settings:
 
     def models(self) -> tuple[str, str]:
         defaults = {"github": ("openai/gpt-4o-mini", "openai/gpt-4.1"),
-                    "gemini": ("gemini-2.5-flash", "gemini-2.5-flash"),
+                    "gemini": ("gemini-3.5-flash-lite", "gemini-3.6-flash"),
                     "anthropic": (self.claude_model, self.claude_model)}[self.ai_provider]
         return (self.model_fast or defaults[0], self.model_writer or defaults[1])
 

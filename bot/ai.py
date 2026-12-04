@@ -66,7 +66,8 @@ async def _tool_call(system: str, user: str, tool: dict, max_tokens: int = 2500,
     choices = [{"type": "function", "function": {"name": tool["name"]}}, "required", None]
     last_err = ""
     for choice in choices:
-        body = {"model": model, "max_tokens": min(max_tokens, 4000),
+        room = 8192 if settings.ai_provider == "gemini" else min(max_tokens, 4000)  # Gemini 3 also spends tokens thinking
+        body = {"model": model, "max_tokens": room,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 "tools": [fn]}
         if choice:
@@ -101,6 +102,9 @@ async def _post_chat(body: dict) -> tuple[dict | None, str]:
     import asyncio
     import httpx
     if settings.ai_provider == "github":
+        if True:  # GitHub Models was retired on 30 July 2026: the endpoint now only answers "OK"
+            return None, ("GitHub Models was retired by GitHub on 30 July 2026. Set the repository variable "
+                          "AI_PROVIDER to gemini and add the GEMINI_API_KEY secret.")
         url = "https://models.github.ai/inference/chat/completions"
         key = settings.github_token
         headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}

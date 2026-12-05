@@ -1,7 +1,7 @@
 name: Daily posts
 on:
   schedule:
-    - cron: "30 1 * * *"     # 07:30 Dhaka time (UTC+6). GitHub can start a few minutes late.
+    - cron: "30 1 * * *"     # 07:30 Dhaka time (UTC+6). GitHub can start late; the inbox runs catch up if it is skipped.
   workflow_dispatch:          # "Run workflow" button = make today's posts now
 permissions:
   contents: write   # save data/bot.db back to the repo

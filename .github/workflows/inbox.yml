@@ -1,7 +1,7 @@
 name: Telegram inbox
 on:
   schedule:
-    - cron: "5 2-17 * * *"   # every hour, 08:05 to 23:05 Dhaka time: answers your messages and button taps
+    - cron: "*/15 2-17 * * *"   # every 15 minutes, 08:00 to 23:45 Dhaka time: answers your messages and button taps
   workflow_dispatch:          # "Run workflow" button = answer right now
 permissions:
   contents: write   # save data/bot.db back to the repo

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import sys
 from datetime import datetime, time as dtime
 
@@ -55,6 +56,9 @@ async def main(mode: str) -> None:
         if mode == "inbox" and db.kv_get("last_daily_run") != today and now.time() >= dtime(7, 30):
             log.info("today's daily run has not happened yet: running it now")
             mode = "daily"
+        if mode == "daily" and os.getenv("GITHUB_EVENT_NAME") == "schedule" and db.kv_get("last_daily_run") == today:
+            log.info("today's posts were already made (catch-up run); skipping the late timetable run")
+            mode = "inbox"
         if mode == "daily":
             db.kv_set("last_daily_run", today)
             if not settings.admin_ids:

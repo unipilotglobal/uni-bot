@@ -25,14 +25,19 @@ log = logging.getLogger("actions")
 
 
 async def process_inbox(app) -> int:
+    from telegram import Update as _U
     offset = int(db.kv_get("tg_offset", "0") or 0)
-    updates = await app.bot.get_updates(offset=offset, timeout=0, allowed_updates=["message", "callback_query"])
     try:
         info = await app.bot.get_webhook_info()
+        log.info("telegram: %s update(s) waiting, webhook=%r, allowed=%s",
+                 info.pending_update_count, info.url, info.allowed_updates)
         if info.url:
-            log.warning("a webhook is set (%s): Telegram sends updates there, not to this bot", info.url)
-    except Exception:  # noqa: BLE001
-        pass
+            log.warning("a webhook is set: Telegram sends updates there, not to this bot. Removing it.")
+            await app.bot.delete_webhook()
+    except Exception as e:  # noqa: BLE001
+        log.warning("webhook check failed: %s", e)
+    updates = await app.bot.get_updates(offset=offset, timeout=0, allowed_updates=list(_U.ALL_TYPES))
+    log.info("asked from update %s, got %s", offset, [u.update_id for u in updates])
     for u in updates:
         if u.callback_query:
             log.info("update %s: button %s", u.update_id, u.callback_query.data)

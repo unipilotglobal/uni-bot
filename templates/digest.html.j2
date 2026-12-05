@@ -1,0 +1,23 @@
+{% extends "base.html.j2" %}
+{% block style %}
+.hero{display:flex;align-items:center;gap:34px}
+.num{font:800 calc(200px * var(--k))/0.9 'Anek Bangla';color:var(--gold)}
+.ht{font:800 calc(64px * var(--k))/1.1 'Anek Bangla'}
+.hs{font:600 calc(28px * var(--k))/1.35 'Hind Siliguri';opacity:.85;margin-top:10px}
+.grid{margin-top:40px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.t{display:flex;align-items:center;gap:18px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.16);border-radius:22px;padding:18px 22px}
+.t .e{font-size:calc(46px * var(--k))}
+.t .c{font:800 calc(52px * var(--k))/1 'Anek Bangla';color:var(--gold);min-width:96px}
+.t .l{font:600 calc(28px * var(--k))/1.25 'Hind Siliguri'}
+.conts{margin-top:30px;display:flex;flex-wrap:wrap;gap:12px}
+.ch{font:700 calc(25px * var(--k)) 'Anek Bangla';padding:10px 18px;border-radius:999px;background:var(--gold);color:var(--navy)}
+{% endblock %}
+{% block content %}
+  <div class="hero">
+    <div class="num">{{ p.total }}</div>
+    <div><div class="ht">আজকের নতুন সুযোগ</div>
+      <div class="hs">স্কলারশিপ, PhD, RA/TA, পোস্টডক ও আরও অনেক কিছু, লিংকসহ এক পোস্টে</div></div>
+  </div>
+  <div class="grid">{% for e, l, c in p.counts %}<div class="t"><span class="e">{{ e }}</span><span class="c">{{ c }}</span><span class="l">{{ l }}</span></div>{% endfor %}</div>
+  <div class="conts">{% for name, c in p.continents %}<span class="ch">{{ name }} · {{ c }}</span>{% endfor %}</div>
+{% endblock %}

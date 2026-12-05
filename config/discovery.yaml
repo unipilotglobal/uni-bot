@@ -76,3 +76,33 @@ free_search:
       - "government scholarship Bangladeshi students {next_year} apply"
       - "university scholarship international students USA Canada {next_year} deadline"
       - "fully funded scholarship developing countries master's {next_year} call open"
+  # Asia, Middle East, Australia and New Zealand (labs, RA positions, PhD scholarships)
+  asia_oceania:
+    per_day: 3
+    kind: phd
+    priority: 5
+    queries:
+      - "PhD scholarship research training program international students {next_year} site:.edu.au"
+      - "fully funded PhD project scholarship stipend international applicants site:.edu.au"
+      - "PhD scholarship available international students {next_year} site:.ac.nz"
+      - "laboratory recruiting PhD students research assistant MEXT {next_year} site:.ac.jp"
+      - "graduate school lab recruiting international master's PhD students scholarship site:.ac.kr"
+      - "KAIST POSTECH SNU lab hiring PhD students fully funded {next_year}"
+      - "PhD scholarship research assistant fully funded international site:.edu.sg"
+      - "Hong Kong PhD Fellowship Scheme HKPFS {next_year} studentship site:.edu.hk"
+      - "Taiwan PhD scholarship international students {next_year} graduate research assistant university"
+      - "China CSC university PhD position fully funded professor recruiting {next_year} site:.edu.cn"
+      - "Malaysia Thailand PhD graduate research assistant scholarship international {next_year}"
+      - "KAUST KFUPM Khalifa University PhD fellowship fully funded {next_year}"
+      - "Qatar UAE Saudi Arabia PhD research assistant scholarship international students {next_year}"
+  asia_oceania_scholarships:
+    per_day: 1
+    kind: scholarship
+    priority: 4
+    queries:
+      - "Australia Awards scholarship {next_year} Bangladesh applications"
+      - "Japan MEXT scholarship university recommendation {next_year} international students"
+      - "Korea GKS graduate scholarship {next_year} application"
+      - "Chinese government scholarship CSC {next_year} master's PhD apply"
+      - "New Zealand Manaaki scholarship {next_year} Bangladesh"
+      - "Singapore Hong Kong Taiwan government scholarship international students {next_year}"

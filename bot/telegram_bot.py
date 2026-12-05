@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
+import re
 from datetime import time as dtime
 from pathlib import Path
 
@@ -16,6 +18,10 @@ from .config import settings
 from .sources import Source, load_sources, save_sources
 
 log = logging.getLogger(__name__)
+# On GitHub Actions the bot wakes up only every 15 minutes. Telegram drops button taps that wait that long,
+# so there every draft also gets tap-able commands (/ok_24 ...), which are ordinary messages and never get lost.
+GITHUB_MODE = os.getenv("GITHUB_ACTIONS") == "true"
+ACTION_RX = re.compile(r"^/(ok|no|cap|des|ed)_(\d+)")
 
 HELP = (
     "<b>UniPilot Scholarship Bot</b>\n\n"
@@ -24,6 +30,7 @@ HELP = (
     "<b>এখনই বানাও</b>\n"
     "/today – আজকের পুরো সেট (যেমন <code>/today 3</code>)\n"
     "/post guide | myth | poll | quiz | roundup – একটা নির্দিষ্ট ধরনের পোস্ট\n"
+    "/digest – ডেইলি অপরচুনিটি আপডেট (আগের আপডেটের পর পাওয়া সব নতুন সুযোগ, মহাদেশ অনুযায়ী)\n"
     "/story গল্পের লেখা – সত্যি শিক্ষার্থীর গল্প (অনুমতি নিয়ে)\n"
     "যেকোনো <b>লিংক</b> পাঠান, অথবা প্রফেসরের <b>LinkedIn পোস্টের লেখা + লিংক</b> পেস্ট করুন – আমি পোস্ট বানাব\n\n"
     "<b>দেখুন</b>\n"
@@ -40,7 +47,8 @@ HELP = (
     "/status – সেটিংস · /myid – আপনার চ্যাট আইডি"
 )
 KIND_BN = {"scholarship": "🎓 স্কলারশিপ", "phd": "🔬 PhD/রিসার্চ পজিশন", "guide": "📘 গাইড", "myth": "❓ মিথ বনাম সত্যি",
-           "poll": "📊 পোল", "quiz": "🧠 কুইজ", "roundup": "⏰ ডেডলাইন রাউন্ডআপ", "story": "💬 শিক্ষার্থীর গল্প"}
+           "poll": "📊 পোল", "quiz": "🧠 কুইজ", "roundup": "⏰ ডেডলাইন রাউন্ডআপ", "story": "💬 শিক্ষার্থীর গল্প",
+           "digest": "📰 ডেইলি অপরচুনিটি আপডেট"}
 
 
 def admin_only(fn):
@@ -67,6 +75,30 @@ def keyboard(pid: int) -> InlineKeyboardMarkup:
     ])
 
 
+def commands_text(pid: int) -> str:
+    approve = "অনুমোদন ও ফেসবুকে পাঠাও" if settings.facebook_enabled else "অনুমোদন"
+    return (f"👆 ড্রাফট #{pid}: নিচের নীল লেখায় চাপ দিন\n"
+            f"✅ {approve}: /ok_{pid}\n❌ বাদ: /no_{pid}\n"
+            f"🔁 নতুন ক্যাপশন: /cap_{pid}\n🎨 অন্য ডিজাইন: /des_{pid}\n✏️ এডিট: /ed_{pid}")
+
+
+def split_text(text: str, limit: int = 3900) -> list[str]:
+    """Telegram messages hold 4096 characters; split long captions (the daily digest) at paragraph breaks."""
+    parts, cur = [], ""
+    for para in text.split("\n\n"):
+        while len(para) > limit:
+            parts.append(para[:limit])
+            para = para[limit:]
+        if cur and len(cur) + 2 + len(para) > limit:
+            parts.append(cur)
+            cur = para
+        else:
+            cur = f"{cur}\n\n{para}" if cur else para
+    if cur:
+        parts.append(cur)
+    return parts
+
+
 async def send_draft(bot, chat_id: int, pid: int) -> None:
     row = db.get_post(pid)
     kind = row["kind"] or "scholarship"
@@ -81,7 +113,12 @@ async def send_draft(bot, chat_id: int, pid: int) -> None:
         msg = await bot.send_photo(chat_id, fh, caption=head[:1024])
     if not row["tg_file_id"] and msg.photo:
         db.update_post(pid, tg_file_id=msg.photo[-1].file_id)  # Telegram keeps the poster for later runs
-    await bot.send_message(chat_id, row["caption"][:4000], reply_markup=keyboard(pid), disable_web_page_preview=True)
+    chunks = split_text(row["caption"])
+    for i, chunk in enumerate(chunks):
+        last = i == len(chunks) - 1
+        markup = keyboard(pid) if last and not GITHUB_MODE else None
+        await bot.send_message(chat_id, chunk, reply_markup=markup, disable_web_page_preview=True)
+    await bot.send_message(chat_id, commands_text(pid))
 
 
 async def ensure_poster(bot, row) -> Path:
@@ -240,6 +277,16 @@ async def cmd_post(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 @admin_only
+async def cmd_digest(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from . import digest
+    await update.message.reply_text("⏳ আগের আপডেটের পর পাওয়া সব সুযোগ সাজাচ্ছি…")
+    pid, note = await digest.make_digest_post()
+    await update.message.reply_text(note)
+    if pid:
+        await send_draft(context.bot, update.effective_chat.id, pid)
+
+
+@admin_only
 async def cmd_story(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     text = update.message.text.partition(" ")[2].strip()
     if len(text) < 80:
@@ -293,72 +340,86 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     q = update.callback_query
     try:
         await q.answer()
-    except Exception:  # noqa: BLE001  (in GitHub mode the tap may be up to an hour old)
+    except Exception:  # noqa: BLE001  (in GitHub mode the tap may be old)
         pass
     action, pid_s = q.data.split(":")
-    pid = int(pid_s)
+    try:
+        await q.edit_message_reply_markup(None)
+    except Exception:  # noqa: BLE001
+        pass
+    await do_action(context, q.message, action, int(pid_s))
+
+
+@admin_only
+async def on_action_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    m = ACTION_RX.match(update.message.text or "")
+    if m:
+        await do_action(context, update.message, m.group(1), int(m.group(2)))
+
+
+async def do_action(context: ContextTypes.DEFAULT_TYPE, msg, action: str, pid: int) -> None:
+    """Approve / skip / redo / edit a draft. `msg` is the message to reply to."""
     row = db.get_post(pid)
     if not row or row["status"] != "pending":
-        log.info("button %s on post %s ignored: status %s", action, pid, row["status"] if row else "missing")
-        await q.message.reply_text(f"ড্রাফট #{pid} আর অপেক্ষমাণ নেই।")
+        log.info("action %s on post %s ignored: status %s", action, pid, row["status"] if row else "missing")
+        await msg.reply_text(f"ড্রাফট #{pid} আর অপেক্ষমাণ নেই।")
         return
+    log.info("action %s on post %s", action, pid)
 
     if action == "no":
         db.update_post(pid, status="skipped")
-        await q.edit_message_reply_markup(None)
-        await q.message.reply_text(f"❌ ড্রাফট #{pid} বাদ দেওয়া হলো।")
+        await msg.reply_text(f"❌ ড্রাফট #{pid} বাদ দেওয়া হলো।")
 
     elif action in ("cap", "des"):
-        await q.edit_message_reply_markup(None)
-        await q.message.reply_text("⏳ নতুন ভার্সন বানাচ্ছি…")
+        await msg.reply_text("⏳ নতুন ভার্সন বানাচ্ছি…")
         try:
             new_id = await pipeline.redo_post(pid, new_caption=action == "cap", new_design=action == "des")
         except Exception as e:  # noqa: BLE001
             db.update_post(pid, status="pending")
-            await q.message.reply_text(f"⚠️ নতুন ভার্সন বানানো গেল না: {e}", reply_markup=keyboard(pid))
+            await msg.reply_text(f"⚠️ নতুন ভার্সন বানানো গেল না: {e}\n{commands_text(pid)}")
             return
-        await send_draft(context.bot, q.message.chat_id, new_id)
+        await send_draft(context.bot, msg.chat_id, new_id)
 
     elif action == "ed":
-        context.user_data["edit_post"] = pid
-        await q.message.reply_text(f"✏️ ড্রাফট #{pid}-এর পুরো নতুন ক্যাপশন লিখে পাঠান (উপরের লেখা কপি করে বদলাতে পারেন)।")
+        db.kv_set(f"edit_post_{msg.chat_id}", str(pid))  # survives until the next run on GitHub
+        await msg.reply_text(f"✏️ ড্রাফট #{pid}-এর পুরো নতুন ক্যাপশন লিখে পাঠান (উপরের লেখা কপি করে বদলাতে পারেন)।")
 
     elif action == "ok":
-        await q.edit_message_reply_markup(None)
         png = await ensure_poster(context.bot, row)
         sch = db.get_scholarship(row["scholarship_id"]) if row["scholarship_id"] else None
         if settings.facebook_enabled:
-            when = facebook.next_free_slot()
+            when = facebook.digest_slot() if row["kind"] == "digest" else facebook.next_free_slot()
             try:
                 fb_id = await facebook.publish_photo(png, row["caption"], when)
                 log.info("post %s sent to Facebook (%s), scheduled for %s", pid, fb_id, when)
             except Exception as e:  # noqa: BLE001
                 log.warning("post %s: Facebook refused: %s", pid, e)
                 db.update_post(pid, status="pending")
-                await q.message.reply_text(f"⚠️ ফেসবুকে পাঠানো যায়নি: {e}", reply_markup=keyboard(pid))
+                await msg.reply_text(f"⚠️ ফেসবুকে পাঠানো যায়নি: {e}\nঠিক করে আবার চেষ্টা করুন: /ok_{pid}")
                 return
             db.update_post(pid, status="scheduled" if when else "published", fb_post_id=fb_id,
                            scheduled_for=when.isoformat() if when else db.now())
             if row["scholarship_id"]:
                 db.mark_posted(row["scholarship_id"])
-            msg = (f"✅ #{pid} শিডিউল হয়েছে: {when.strftime('%d %b, %H:%M')} (ঢাকা)" if when
-                   else f"✅ #{pid} ফেসবুকে পাবলিশ হয়েছে।")
-            await q.message.reply_text(msg)
+            await msg.reply_text(f"✅ #{pid} শিডিউল হয়েছে: {when.strftime('%d %b, %H:%M')} (ঢাকা)" if when
+                                 else f"✅ #{pid} ফেসবুকে পাবলিশ হয়েছে।")
         else:
             db.update_post(pid, status="approved")
             if row["scholarship_id"]:
                 db.mark_posted(row["scholarship_id"])
             with png.open("rb") as fh:
-                await q.message.reply_document(fh, filename=f"unipilot_{pid}.png",
-                                               caption=f"✅ #{pid} অনুমোদিত • {sch.get('name', '') if sch else KIND_BN.get(row['kind'] or '', '')}\n"
-                                                       "পোস্টারটি ডাউনলোড করে উপরের ক্যাপশনসহ পেজে পোস্ট করুন।")
+                await msg.reply_document(fh, filename=f"unipilot_{pid}.png",
+                                         caption=f"✅ #{pid} অনুমোদিত • {sch.get('name', '') if sch else KIND_BN.get(row['kind'] or '', '')}\n"
+                                                 "পোস্টারটি ডাউনলোড করে উপরের ক্যাপশনসহ পেজে পোস্ট করুন।")
 
 
 @admin_only
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     text = update.message.text or ""
-    pid = context.user_data.pop("edit_post", None)
+    key = f"edit_post_{update.effective_chat.id}"
+    pid = int(db.kv_get(key) or 0)
     if pid:
+        db.kv_set(key, "")
         pipeline.set_caption(pid, text)
         await update.message.reply_text(f"✅ ড্রাফট #{pid}-এর ক্যাপশন আপডেট হয়েছে।")
         await send_draft(context.bot, update.effective_chat.id, pid)
@@ -416,6 +477,8 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("story", cmd_story))
     app.add_handler(CommandHandler("discover", cmd_discover))
     app.add_handler(CommandHandler("backlog", cmd_backlog))
+    app.add_handler(CommandHandler("digest", cmd_digest))
+    app.add_handler(MessageHandler(filters.Regex(ACTION_RX), on_action_cmd))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     return app

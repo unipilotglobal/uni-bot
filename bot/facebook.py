@@ -29,6 +29,14 @@ def next_free_slot() -> datetime | None:
     return None
 
 
+def digest_slot() -> datetime | None:
+    """Today's digest time (Dhaka). If it has already passed, None = publish right away."""
+    h, m = map(int, (settings.digest_time or "20:00").split(":"))
+    now = datetime.now(settings.timezone)
+    t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    return t if t > now + timedelta(minutes=15) else None
+
+
 async def publish_photo(image: Path, caption: str, when: datetime | None = None) -> str:
     """Upload the poster with its caption. If `when` is given, Facebook schedules it.
     Returns the Facebook post id."""

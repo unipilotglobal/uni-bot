@@ -286,6 +286,21 @@ async def run_daily(n: int | None = None, progress=None) -> RunReport:
         log.exception("discovery failed")
         rep.notes.append(f"ডিসকভারি সমস্যা: {e}")
 
+    extra = 0  # the digest does not count towards the day's normal posts
+    if settings.digest_time:
+        if progress:
+            await progress("📰 আজকের ডেইলি অপরচুনিটি আপডেট সাজাচ্ছি…")
+        try:
+            from . import digest
+            pid, note = await digest.make_digest_post(today)
+            rep.notes.append(note)
+            if pid:
+                rep.post_ids.append(pid)
+                extra = 1
+        except Exception as e:  # noqa: BLE001
+            log.exception("digest failed")
+            rep.notes.append(f"ডেইলি আপডেট বানানো যায়নি: {str(e)[:150]}")
+
     need = {"scholarship": rep.plan.count("scholarship"), "phd": rep.plan.count("phd")}
     rep.post_ids += await make_fact_posts(need, today, rep, progress)
 
@@ -308,7 +323,7 @@ async def run_daily(n: int | None = None, progress=None) -> RunReport:
             rep.skipped.append(f"{kind}: {e}")
 
     # top up with evergreen posts if fact posts fell short
-    missing = n - len(rep.post_ids)
+    missing = n + extra - len(rep.post_ids)
     for i in range(max(0, missing)):
         try:
             rep.post_ids.append(await make_evergreen_post(["guide", "myth", "quiz"][i % 3]))
@@ -371,6 +386,8 @@ async def redo_post(post_id: int, new_caption: bool = False, new_design: bool = 
         return await make_roundup_post(today) or post_id
     if kind == "story":
         raise ValueError("story: please send the story again with /story")
+    if kind == "digest":
+        raise ValueError("ডেইলি আপডেটের লেখা বদলাতে ✏️ এডিট ব্যবহার করুন, অথবা /digest দিয়ে নতুন করে বানান")
     facts = db.get_scholarship(row["scholarship_id"]) or {}
     src_url = facts.get("_source_url", "")
     clean = {k: v for k, v in facts.items() if not k.startswith("_")}

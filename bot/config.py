@@ -47,6 +47,8 @@ class Settings:
     # Posting slots (Dhaka time). Approved posts are scheduled into the next free slot.
     # Leave empty to publish immediately on approval.
     fb_slots: list[str] = field(default_factory=lambda: _list("FB_POST_SLOTS", "10:00,12:30,15:30,19:30,21:00,22:30"))
+    # Daily opportunity digest (one post listing everything found that day). Empty = off.
+    digest_time: str = os.getenv("FB_DIGEST_TIME", "20:00")
 
     # Daily run
     timezone: ZoneInfo = ZoneInfo(os.getenv("TIMEZONE", "Asia/Dhaka"))

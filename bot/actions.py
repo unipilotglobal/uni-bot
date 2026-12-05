@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+from datetime import datetime, time as dtime
 
 from . import db
 from .config import settings
@@ -47,7 +48,15 @@ async def main(mode: str) -> None:
     try:
         n = await process_inbox(app)  # always handle waiting messages first (settings, approvals)
         log.info("handled %d Telegram updates", n)
+        # GitHub sometimes skips or delays the 07:30 timetable. Every hourly inbox run therefore checks:
+        # if today's posts have not been made yet and it is past 07:30 Dhaka time, make them now.
+        now = datetime.now(settings.timezone)
+        today = now.date().isoformat()
+        if mode == "inbox" and db.kv_get("last_daily_run") != today and now.time() >= dtime(7, 30):
+            log.info("today's daily run has not happened yet: running it now")
+            mode = "daily"
         if mode == "daily":
+            db.kv_set("last_daily_run", today)
             if not settings.admin_ids:
                 log.warning("ADMIN_CHAT_IDS secret is empty: send /myid to the bot, add the number as a secret")
             elif not settings.ai_ready:

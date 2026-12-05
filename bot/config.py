@@ -46,7 +46,7 @@ class Settings:
     fb_graph_version: str = os.getenv("FB_GRAPH_VERSION", "v26.0")
     # Posting slots (Dhaka time). Approved posts are scheduled into the next free slot.
     # Leave empty to publish immediately on approval.
-    fb_slots: list[str] = field(default_factory=lambda: _list("FB_POST_SLOTS", "12:30,15:30,19:30,21:00,22:30"))
+    fb_slots: list[str] = field(default_factory=lambda: _list("FB_POST_SLOTS", "10:00,12:30,15:30,19:30,21:00,22:30"))
 
     # Daily run
     timezone: ZoneInfo = ZoneInfo(os.getenv("TIMEZONE", "Asia/Dhaka"))

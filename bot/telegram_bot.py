@@ -299,6 +299,7 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     pid = int(pid_s)
     row = db.get_post(pid)
     if not row or row["status"] != "pending":
+        log.info("button %s on post %s ignored: status %s", action, pid, row["status"] if row else "missing")
         await q.message.reply_text(f"ড্রাফট #{pid} আর অপেক্ষমাণ নেই।")
         return
 
@@ -330,7 +331,9 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             when = facebook.next_free_slot()
             try:
                 fb_id = await facebook.publish_photo(png, row["caption"], when)
+                log.info("post %s sent to Facebook (%s), scheduled for %s", pid, fb_id, when)
             except Exception as e:  # noqa: BLE001
+                log.warning("post %s: Facebook refused: %s", pid, e)
                 db.update_post(pid, status="pending")
                 await q.message.reply_text(f"⚠️ ফেসবুকে পাঠানো যায়নি: {e}", reply_markup=keyboard(pid))
                 return

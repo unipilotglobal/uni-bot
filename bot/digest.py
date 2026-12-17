@@ -197,7 +197,9 @@ async def classify(items: list[dict[str, Any]], today: date | None = None) -> li
                 result.append({**chunk[n], **a})
     # items whose continent is still unknown (from checked facts): fill from the country code
     for r in result:
-        if not r.get("continent"):
+        if not r.get("country_code") and r.get("country"):
+            r["country_code"] = NAME_CC.get(r["country"].strip().lower(), "")
+        if not r.get("continent") or (r["continent"] == "global" and r.get("country_code") not in ("", "EU")):
             r["continent"] = continent_of(r.get("country_code", ""))
     result = [r for r in _dedupe(result) if not freshness.deadline_passed(r.get("deadline"), today)]
     # Erasmus Mundus: keep variety. At most 2 a day here, and only while the weekly budget lasts.
@@ -222,6 +224,16 @@ MIDEAST = set("AE SA QA KW BH OM TR IL IR IQ JO LB EG".split())
 OCEANIA = {"AU", "NZ", "FJ"}
 LATAM = set("AR BR CL CO PE UY VE EC BO PY CR PA".split())
 AFRICA = set("ZA NG KE GH ET RW TZ UG MA TN DZ SN".split())
+
+
+NAME_CC = {"canada": "CA", "united states": "US", "usa": "US", "united kingdom": "GB", "uk": "GB", "germany": "DE",
+           "france": "FR", "italy": "IT", "spain": "ES", "portugal": "PT", "netherlands": "NL", "the netherlands": "NL",
+           "belgium": "BE", "sweden": "SE", "finland": "FI", "norway": "NO", "denmark": "DK", "ireland": "IE",
+           "austria": "AT", "switzerland": "CH", "poland": "PL", "hungary": "HU", "czech republic": "CZ",
+           "australia": "AU", "new zealand": "NZ", "japan": "JP", "south korea": "KR", "korea": "KR", "china": "CN",
+           "taiwan": "TW", "hong kong": "HK", "singapore": "SG", "malaysia": "MY", "thailand": "TH", "india": "IN",
+           "saudi arabia": "SA", "turkey": "TR", "türkiye": "TR", "qatar": "QA", "united arab emirates": "AE",
+           "south africa": "ZA", "brazil": "BR", "chile": "CL", "mexico": "MX"}
 
 
 def continent_of(cc: str) -> str:
@@ -328,6 +340,31 @@ def poster_context(items: list[dict[str, Any]], today: date) -> dict[str, Any]:
     return ctx
 
 
+COUNTRY_EN_KEEP_DAYS = 7  # the website shows today's list and keeps the last week
+
+
+def publish_for_website(items: list[dict[str, Any]], today: date) -> None:
+    """Write config/daily-opportunities.json. The website copies it every few hours and shows it on its home page.
+    (config/ is already saved back to GitHub after every run.)"""
+    path = settings.root / "config" / "daily-opportunities.json"
+    try:
+        old = json.loads(path.read_text(encoding="utf-8")).get("days", [])
+    except Exception:  # noqa: BLE001
+        old = []
+    rows = []
+    for i in items:
+        rows.append({
+            "t": (i.get("title") or "")[:160], "o": (i.get("org") or "")[:90], "ty": i.get("type", "other"),
+            "cc": (i.get("country_code") or "").upper()[:2], "c": (i.get("country") or "")[:40],
+            "ct": i.get("continent") or "global", "dl": (i.get("deadline") or "")[:10] if not freshness.deadline_passed(i.get("deadline"), today) else "",
+            "ff": bool(i.get("fully_funded")), "u": i["url"], "li": "linkedin.com" in i["url"],
+        })
+    keep = (today - timedelta(days=COUNTRY_EN_KEEP_DAYS - 1)).isoformat()
+    days = [{"date": today.isoformat(), "items": rows}] + [d for d in old if d.get("date", "") >= keep and d.get("date") != today.isoformat()]
+    data = {"updated": datetime.now(settings.timezone).isoformat(timespec="minutes"), "days": days[:COUNTRY_EN_KEEP_DAYS]}
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
 async def make_digest_post(today: date | None = None) -> tuple[int | None, str]:
     """Build today's digest draft. Returns (post id or None, a note for the report)."""
     today = today or datetime.now(settings.timezone).date()
@@ -339,6 +376,10 @@ async def make_digest_post(today: date | None = None) -> tuple[int | None, str]:
     items = await classify(raw, today)
     if not items:
         return None, f"ডেইলি আপডেট: {len(raw)}টি লিংক দেখা হয়েছে, কিন্তু কোনোটি নির্দিষ্ট সুযোগ নয়।"
+    try:
+        publish_for_website(items, today)
+    except Exception:  # noqa: BLE001
+        log.exception("could not write the website list")
     caption = build_caption(items, today)
     pid = db.create_post(None, "digest", "", caption, {"items": len(items), "since": since}, kind="digest")
     png = settings.data_dir / "posters" / f"post_{pid}_digest.png"

@@ -50,6 +50,16 @@ def day_plan(n: int, today: date) -> list[str]:
     plan = [k for k in ("scholarship", "phd", "guide", "engage") for _ in range(counts.get(k, 0))]
     if today.weekday() == settings.roundup_weekday and "scholarship" in plan:
         plan[plan.index("scholarship")] = "roundup"
+    # weekly extras: engagement posts, a mentor (pilot) promotion and a website promotion
+    for part in (settings.weekly_extras or "").split(","):
+        if ":" not in part:
+            continue
+        wd, kind = part.split(":", 1)
+        if wd.strip().isdigit() and int(wd) == today.weekday():
+            for take in ("scholarship", "phd"):
+                if plan.count(take) >= 1 and (take == "phd" or plan.count("scholarship") >= 1):
+                    plan[len(plan) - 1 - plan[::-1].index(take)] = kind.strip()
+                    break
     return plan
 
 
@@ -172,11 +182,25 @@ async def _follow_lead(doc: Document, facts: dict | None, r: dict, today: date):
 async def make_fact_posts(need: dict[str, int], today: date, rep: RunReport, progress=None) -> list[int]:
     if not sum(need.values()):
         return []
+    from . import freshness
     srcs = {s.name: s for s in load_sources()}
+    erasmus_left = min(freshness.erasmus_left(today), 1)  # at most 1 Erasmus Mundus post a day, ~5 a week
     rows = []
     for kind, k in need.items():
-        if k:
-            rows += [dict(r) for r in db.backlog_take((kind,), k * 2 + 2)]
+        if not k:
+            continue
+        for r in map(dict, db.backlog_take((kind,), k * 6 + 6)):
+            old = freshness.too_old(r["url"], r["title"] or "", today)
+            if old:
+                db.backlog_mark(r["url"], "rejected", old)
+                continue
+            if freshness.is_erasmus(r["title"] or "", r["url"], r["origin"]):
+                if erasmus_left <= 0:
+                    continue  # stays in the queue for another week
+                erasmus_left -= 1
+            rows.append(r)
+            if sum(1 for x in rows if x["kind"] == kind) >= k * 2 + 2:
+                break
     items = [(r["url"], srcs.get(r["source"]) or Source(name=r["source"] or "web", url=r["url"], hint=r["kind"])) for r in rows]
     docs = {d.url: d for d in await fetch_many(items)}
     rep.read += len(docs)
@@ -237,10 +261,41 @@ async def make_fact_posts(need: dict[str, int], today: date, rep: RunReport, pro
             pid = await compose_fact_post(doc, facts, b, today)
             db.backlog_mark(doc.url, "done")
             out.append(pid)
+            if freshness.is_erasmus(facts.get("name", ""), doc.url, r["origin"]):
+                freshness.erasmus_used(today)
         except Exception as e:  # noqa: BLE001
             log.exception("compose failed")
             rep.skipped.append(f"{facts.get('name', '')[:50]}: {e}")
     return out
+
+
+# ---------------------------------------------------------------- pilot (mentor) posts, synced from the website
+async def make_pilot_post(slug: str | None = None, template: str | None = None) -> int:
+    """Feature one real pilot from unipilotglobal.com. Falls back to a general mentor post if none can be read."""
+    from . import pilots
+    today = datetime.now(settings.timezone).date()
+    everyone = await pilots.sync()
+    p = next((x for x in everyone if x["slug"] == slug), None) if slug else pilots.next_pilot(everyone)
+    if not p:
+        return await make_evergreen_post("mentor")
+    photo = await pilots.photo_file(p)
+    if not template:
+        i = int(db.kv_get("pilot_template_i") or 0)
+        template = pilots.TEMPLATES[i % len(pilots.TEMPLATES)]
+        if template != "pilot_spotlight" and not photo:
+            template = "pilot_spotlight"
+        db.kv_set("pilot_template_i", str(i + 1))
+    post = await ai.compose_pilot(p) or {}
+    if not post.get("caption_bn"):
+        raise RuntimeError("pilot caption failed")
+    caption = content.evergreen_caption({"caption_bn": post["caption_bn"] + f"\n\n👉 প্রোফাইল ও সেশন বুকিং: {p['profile_url']}",
+                                         "hashtags": ["UniPilotPilot", "Mentor"] + post.get("hashtags", [])})
+    pid = db.create_post(None, template, "", caption, {"_pilot": p["slug"], "_template": template}, kind="pilot")
+    png = _png(pid, template, today)
+    await poster.render([(template, pilots.poster_context(template, p, photo), png)])
+    db.update_post(pid, poster_path=str(png))
+    pilots.mark_featured(p)
+    return pid
 
 
 # ---------------------------------------------------------------- evergreen posts
@@ -309,26 +364,25 @@ async def run_daily(n: int | None = None, progress=None) -> RunReport:
         if pid:
             rep.post_ids.append(pid)
         else:
-            rep.notes.append("রাউন্ডআপের জন্য যথেষ্ট ডেডলাইন নেই, বদলে একটি গাইড পোস্ট।")
-            rep.plan.append("guide")
+            rep.notes.append("রাউন্ডআপের জন্য যথেষ্ট ডেডলাইন নেই, তাই আজ রাউন্ডআপ নেই।")
 
     day = today.toordinal()
-    for i, slot in enumerate(s for s in rep.plan if s in ("guide", "engage")):
-        kinds = content.GUIDE_KINDS if slot == "guide" else content.ENGAGE_KINDS
-        kind = kinds[(day + i) % len(kinds)]
+    for i, slot in enumerate(s for s in rep.plan if s in ("guide", "engage", "mentor", "website")):
+        if slot in ("mentor", "website"):
+            kind = slot
+        else:
+            kinds = content.GUIDE_KINDS if slot == "guide" else content.ENGAGE_KINDS
+            kind = kinds[(day // 3 + i) % len(kinds)]
         try:
-            rep.post_ids.append(await make_evergreen_post(kind))
+            rep.post_ids.append(await (make_pilot_post() if kind == "mentor" else make_evergreen_post(kind)))
         except Exception as e:  # noqa: BLE001
             log.exception("evergreen failed")
             rep.skipped.append(f"{kind}: {e}")
 
-    # top up with evergreen posts if fact posts fell short
+    # No generic filler posts: if fewer real opportunities passed the checks, the day simply has fewer posts.
     missing = n + extra - len(rep.post_ids)
-    for i in range(max(0, missing)):
-        try:
-            rep.post_ids.append(await make_evergreen_post(["guide", "myth", "quiz"][i % 3]))
-        except Exception as e:  # noqa: BLE001
-            rep.skipped.append(f"top-up: {e}")
+    if missing > 0:
+        rep.notes.append(f"আজ যাচাই করা সুযোগ কম ছিল, তাই {missing}টি পোস্ট কম (সাধারণ পোস্ট দিয়ে ভরানো হয়নি)।")
     rep.broken = [s.name for s in broken_sources(load_sources())]
     return rep
 
@@ -380,7 +434,14 @@ async def redo_post(post_id: int, new_caption: bool = False, new_design: bool = 
     today = datetime.now(settings.timezone).date()
     old = json.loads(row["poster_json"])
     db.update_post(post_id, status="skipped")
-    if kind in ("guide", "myth", "poll", "quiz"):
+    if kind == "pilot":
+        from . import pilots
+        tpl = None
+        if new_design:
+            i = pilots.TEMPLATES.index(row["template"]) if row["template"] in pilots.TEMPLATES else -1
+            tpl = pilots.TEMPLATES[(i + 1) % len(pilots.TEMPLATES)]
+        return await make_pilot_post(old.get("_pilot"), tpl or row["template"])
+    if kind in ("guide", "myth", "poll", "quiz", "mentor", "website"):
         return await make_evergreen_post(kind, topic=None if new_design else old.get("_topic"))
     if kind == "roundup":
         return await make_roundup_post(today) or post_id

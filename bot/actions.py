@@ -36,7 +36,17 @@ async def process_inbox(app) -> int:
             await app.bot.delete_webhook()
     except Exception as e:  # noqa: BLE001
         log.warning("webhook check failed: %s", e)
-    updates = await app.bot.get_updates(offset=offset, timeout=0, allowed_updates=list(_U.ALL_TYPES))
+    updates = None
+    for attempt in range(4):  # Telegram sometimes drops the connection for a moment; try again
+        try:
+            updates = await app.bot.get_updates(offset=offset, timeout=0, allowed_updates=list(_U.ALL_TYPES))
+            break
+        except Exception as e:  # noqa: BLE001
+            log.warning("Telegram not reachable (try %d): %s", attempt + 1, e)
+            await asyncio.sleep(10 * (attempt + 1))
+    if updates is None:
+        log.warning("Telegram stayed unreachable; messages will be picked up by the next run")
+        return 0
     log.info("asked from update %s, got %s", offset, [u.update_id for u in updates])
     for u in updates:
         if u.callback_query:
@@ -51,7 +61,10 @@ async def process_inbox(app) -> int:
             log.exception("update %s failed", u.update_id)
         db.kv_set("tg_offset", str(u.update_id + 1))
     if updates:  # tell Telegram these are handled
-        await app.bot.get_updates(offset=updates[-1].update_id + 1, timeout=0)
+        try:
+            await app.bot.get_updates(offset=updates[-1].update_id + 1, timeout=0)
+        except Exception as e:  # noqa: BLE001  (the saved offset covers this next time)
+            log.warning("could not confirm updates: %s", e)
     return len(updates)
 
 
@@ -62,7 +75,17 @@ async def main(mode: str) -> None:
     if saved:
         settings.posts_per_day = int(saved)
     app = build_app()
-    await app.initialize()
+    for attempt in range(4):
+        try:
+            await app.initialize()
+            break
+        except Exception as e:  # noqa: BLE001
+            log.warning("Telegram not reachable at start (try %d): %s", attempt + 1, e)
+            if attempt == 3:
+                if mode == "inbox":
+                    return  # nothing lost: the next run in 15 minutes tries again
+                raise
+            await asyncio.sleep(15 * (attempt + 1))
     try:
         n = await process_inbox(app)  # always handle waiting messages first (settings, approvals)
         log.info("handled %d Telegram updates", n)
@@ -70,20 +93,24 @@ async def main(mode: str) -> None:
         # if today's posts have not been made yet and it is past 07:30 Dhaka time, make them now.
         now = datetime.now(settings.timezone)
         today = now.date().isoformat()
-        if mode == "inbox" and db.kv_get("last_daily_run") != today and now.time() >= dtime(7, 30):
+        tries = int(db.kv_get(f"daily_tries_{today}") or 0)
+        if mode == "inbox" and db.kv_get("last_daily_run") != today and now.time() >= dtime(7, 30) and tries < 3:
             log.info("today's daily run has not happened yet: running it now")
             mode = "daily"
         if mode == "daily" and os.getenv("GITHUB_EVENT_NAME") == "schedule" and db.kv_get("last_daily_run") == today:
             log.info("today's posts were already made (catch-up run); skipping the late timetable run")
             mode = "inbox"
         if mode == "daily":
-            db.kv_set("last_daily_run", today)
+            # mark the day done only after the run finished, so a crashed or cancelled run is repeated
+            # (at most 3 tries a day, so a lasting problem does not send drafts every 15 minutes)
+            db.kv_set(f"daily_tries_{today}", str(tries + 1))
             if not settings.admin_ids:
                 log.warning("ADMIN_CHAT_IDS secret is empty: send /myid to the bot, add the number as a secret")
             elif not settings.ai_ready:
                 log.error("AI provider %s has no key/token", settings.ai_provider)
             else:
                 await run_and_send(app)
+                db.kv_set("last_daily_run", today)
     finally:
         await app.shutdown()
 

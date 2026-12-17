@@ -13,7 +13,7 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from . import ai, bn, db, poster, trust
+from . import ai, bn, db, freshness, poster, trust
 from .config import settings
 from .sources import domain
 
@@ -85,6 +85,8 @@ SORT_TOOL = {
 SORT_SYSTEM = """You prepare a daily list of study-abroad opportunities for Bangladeshi students.
 For every numbered item (title, link and site), decide if it is ONE real, specific opportunity and classify it.
 - Use ONLY what the item says plus the link's domain. Never invent deadlines, funding or hosts.
+- The first line gives today's date. keep=false if the item clearly belongs to a past intake or call
+  (e.g. 'Fall 2025' or 'deadline 15 March' already passed) or a deadline written in it has passed.
 - type: scholarship (named scholarship/award), masters (funded master's programme), phd (PhD position or studentship),
   ra_ta (graduate research/teaching assistantship, 'lab is hiring graduate students'), postdoc (postdoc,
   research fellow, researcher or scientist job), fellowship (fellowship, summer school, short course), other.
@@ -119,30 +121,36 @@ def _link_ok(url: str, origin: str) -> bool:
     return not any(h in host for h in AGGREGATOR_HINTS) and origin in ("admin", "listing")
 
 
-def collect(since: str) -> list[dict[str, Any]]:
-    """New items since `since`: checked opportunities (facts read from the page) and new queue entries."""
+def collect(since: str, today: date | None = None) -> list[dict[str, Any]]:
+    """New items since `since`: checked opportunities (facts read from the page) and new queue entries.
+    Old LinkedIn posts, past-year titles and passed deadlines are left out."""
+    today = today or datetime.now(settings.timezone).date()
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     with db.connect() as con:
-        rows = con.execute("SELECT * FROM scholarships WHERE first_seen > ? ORDER BY first_seen", (since,)).fetchall()
+        rows = con.execute("SELECT s.*, b.origin AS b_origin FROM scholarships s LEFT JOIN backlog b ON b.url = s.source_url "
+                           "WHERE s.first_seen > ? ORDER BY s.first_seen", (since,)).fetchall()
         for r in rows:
             d = json.loads(r["data_json"] or "{}")
             url = d.get("apply_url") or r["source_url"] or ""
             if not url or url in seen or d.get("status") == "closed" \
+                    or freshness.deadline_passed(d.get("deadline_iso"), today) \
+                    or freshness.too_old(url, r["name"] or "", today) \
                     or d.get("publisher_type") in ("aggregator", "blog", "news", "social_media") or trust.is_blocked(url):
                 continue
             seen.add(url)
             out.append({"url": url, "title": r["name"] or d.get("name", ""), "site": domain(url), "checked": True,
-                        "facts": d})
+                        "facts": d, "erasmus": freshness.is_erasmus(r["name"] or "", url, r["b_origin"] or "")})
         q = ",".join("?" * len(NEWS_ORIGINS))
         rows = con.execute(f"SELECT * FROM backlog WHERE discovered_at > ? AND origin IN ({q}) ORDER BY discovered_at",
                            (since, *NEWS_ORIGINS)).fetchall()
         for r in rows:
-            if r["url"] in seen or r["status"] == "rejected" or not _link_ok(r["url"], r["origin"]):
+            if r["url"] in seen or r["status"] == "rejected" or not _link_ok(r["url"], r["origin"]) \
+                    or freshness.too_old(r["url"], r["title"] or "", today):
                 continue
             seen.add(r["url"])
             out.append({"url": r["url"], "title": r["title"] or "", "site": domain(r["url"]), "checked": False,
-                        "kind_hint": r["kind"]})
+                        "kind_hint": r["kind"], "erasmus": freshness.is_erasmus(r["title"] or "", r["url"])})
     return out[:MAX_ITEMS]
 
 
@@ -165,7 +173,8 @@ def _from_facts(it: dict[str, Any]) -> dict[str, Any]:
             "deadline": f.get("deadline_iso", ""), "fully_funded": f.get("funding") == "full"}
 
 
-async def classify(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+async def classify(items: list[dict[str, Any]], today: date | None = None) -> list[dict[str, Any]]:
+    today = today or datetime.now(settings.timezone).date()
     result: list[dict[str, Any]] = []
     todo = []
     for it in items:
@@ -175,8 +184,8 @@ async def classify(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             todo.append(it)
     for start in range(0, len(todo), CHUNK):
         chunk = todo[start:start + CHUNK]
-        listing = "\n".join(f"{n}. {it['title'][:220]} | {it['url'][:160]} | site: {it['site']}"
-                            for n, it in enumerate(chunk))
+        listing = f"Today is {today.isoformat()}.\n" + "\n".join(
+            f"{n}. {it['title'][:220]} | {it['url'][:160]} | site: {it['site']}" for n, it in enumerate(chunk))
         try:
             ans = await ai._tool_call(SORT_SYSTEM, listing, SORT_TOOL, max_tokens=6000)
         except Exception as e:  # noqa: BLE001
@@ -190,7 +199,20 @@ async def classify(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for r in result:
         if not r.get("continent"):
             r["continent"] = continent_of(r.get("country_code", ""))
-    return _dedupe(result)
+    result = [r for r in _dedupe(result) if not freshness.deadline_passed(r.get("deadline"), today)]
+    # Erasmus Mundus: keep variety. At most 2 a day here, and only while the weekly budget lasts.
+    budget = min(2, freshness.erasmus_left(today))
+    kept = []
+    for r in sorted(result, key=lambda r: (not r.get("erasmus"), r.get("deadline") or "9999")):
+        if r.get("erasmus"):
+            if budget <= 0:
+                continue
+            budget -= 1
+        kept.append(r)
+    used = sum(1 for r in kept if r.get("erasmus"))
+    if used:
+        freshness.erasmus_used(today, used)
+    return [r for r in result if r in kept]
 
 
 EUROPE = set("AL AD AT BE BA BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT MD MC ME NL MK NO PL PT RO "
@@ -311,10 +333,10 @@ async def make_digest_post(today: date | None = None) -> tuple[int | None, str]:
     today = today or datetime.now(settings.timezone).date()
     since = _since()
     started = db.now()
-    raw = collect(since)
+    raw = collect(since, today)
     if not raw:
         return None, "ডেইলি আপডেট: আগের আপডেটের পর নতুন কোনো সুযোগ পাওয়া যায়নি।"
-    items = await classify(raw)
+    items = await classify(raw, today)
     if not items:
         return None, f"ডেইলি আপডেট: {len(raw)}টি লিংক দেখা হয়েছে, কিন্তু কোনোটি নির্দিষ্ট সুযোগ নয়।"
     caption = build_caption(items, today)

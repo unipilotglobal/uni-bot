@@ -10,7 +10,8 @@ import yaml
 from . import ai, bn, db
 from .config import settings
 
-TEMPLATE_FOR = {"guide": "guide", "myth": "mythfact", "poll": "poll", "quiz": "poll", "story": "story", "roundup": "roundup"}
+TEMPLATE_FOR = {"guide": "guide", "myth": "mythfact", "poll": "poll", "quiz": "poll", "story": "story", "roundup": "roundup",
+                "mentor": "guide", "website": "guide"}
 ENGAGE_KINDS = ["poll", "quiz", "myth"]
 GUIDE_KINDS = ["guide", "guide", "myth"]  # guides twice as often as myths
 

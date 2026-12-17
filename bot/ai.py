@@ -289,6 +289,21 @@ EVERGREEN_RULES = {
     "guide": "A practical how-to or free-template style guide. Give 4-6 clear steps or points students can use today. End the caption by inviting them to the free guides and templates on unipilotglobal.com.",
     "myth": "Myth vs fact. State the common wrong belief, then the correct, balanced fact with a short explanation and one practical tip.",
     "poll": "An engaging poll that invites comments. Exactly 4 options labelled A-D in the caption; ask readers to comment their letter. No right answer.",
+    "mentor": ("Promote UniPilot's PILOTS (mentors) for the topic angle given. Facts you may use, nothing else: pilots are "
+               "people who won scholarships (e.g. Erasmus Mundus, MSCA) and studied abroad; students open a pilot's profile to "
+               "see their journey, filter by country, scholarship or field, pick a time and have a one-to-one video call, and "
+               "leave with a clear plan for their application; some pilots offer free slots (depends on the pilot); booking "
+               "needs a free sign-in. Link: unipilotglobal.com/pilots.html. Do NOT mention prices or payment, do NOT invent "
+               "names, numbers, success rates or testimonials. Say UniPilot is not an agency. poster.points_bn: 4-5 short "
+               "benefits or steps."),
+    "website": ("Promote one part of the UniPilot website for the topic angle given. Facts you may use, nothing else: "
+                "unipilotglobal.com/scholarships.html = scholarship and internship finder on six continents, filters by "
+                "degree, subject, continent and country, every listing links to its official page; "
+                "unipilotglobal.com/materials.html = free guides, SOP and CV templates, checklists, video guides, seminars "
+                "and their recordings; unipilotglobal.com/visa.html = visa guidance by destination (processing time, key "
+                "documents, official link); unipilotglobal.com/services.html = SOP and CV review; free sign-in for "
+                "materials. Give the exact page link. Do NOT mention prices, do NOT invent numbers. Say UniPilot is not an "
+                "agency. poster.points_bn: 4-5 short features or steps."),
     "quiz": "A quiz with exactly 4 options A-D and ONE correct answer. In the caption, ask readers to comment their answer and say the answer will be in the comments (do not reveal it in the caption). Put the correct answer and a 1-2 line explanation after a line '— উত্তর (কমেন্টে দিন) —' at the very end of the caption.",
 }
 
@@ -343,3 +358,25 @@ async def verify_post(caption: str, facts: dict[str, Any]) -> list[str]:
               "Ignore style, general advice and the fixed lines about checking the official site.")
     out = await _tool_call(system, f"FACTS:\n{json.dumps(facts, ensure_ascii=False)}\n\nCAPTION:\n{caption}", VERIFY_TOOL, 800)
     return list((out or {}).get("issues", []))
+
+
+# ================================================================ pilot (mentor) feature posts
+PILOT_TOOL = {
+    "name": "make_pilot_post",
+    "description": "Write a Bengali Facebook caption introducing one UniPilot pilot (mentor).",
+    "input_schema": {"type": "object", "properties": {
+        "caption_bn": {"type": "string", "description": "Bengali caption, 90-160 words, without hashtags and without the UniPilot footer."},
+        "hashtags": {"type": "array", "items": {"type": "string"}},
+    }, "required": ["caption_bn", "hashtags"]},
+}
+
+
+async def compose_pilot(profile: dict[str, Any]) -> dict[str, Any] | None:
+    system = (f"You introduce one UniPilot pilot (a mentor who won scholarships and studied abroad) to Bangladeshi students.\n{STYLE_BN}\n"
+              "Use ONLY the facts in the profile. Never add achievements, numbers, prices, results or quotes that are not there. "
+              "Names, universities and scholarship names stay in English. Structure: a warm hook; who they are (role, where they "
+              "studied, scholarships); 3-5 things they can help with; one line in their own words if a tip or tagline is given "
+              "(quote it as theirs); then invite readers to open the profile and book a session at the profile link given. "
+              "Mention a free session only if free_session is true. Never mention money or payment.")
+    facts = {k: v for k, v in profile.items() if k not in ("photo_url",) and v}
+    return await _tool_call(system, "PROFILE:\n" + json.dumps(facts, ensure_ascii=False), PILOT_TOOL, writer=True)

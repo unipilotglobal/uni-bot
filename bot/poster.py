@@ -64,7 +64,8 @@ def _brand(theme: str) -> dict[str, Any]:
 
 def evergreen_context(template: str, kind: str, post: dict[str, Any]) -> dict[str, Any]:
     p = post.get("poster", {})
-    labels = {"guide": "ফ্রি গাইড", "myth": "মিথ বনাম সত্যি", "poll": "আপনার মত কী?", "quiz": "কুইজ টাইম"}
+    labels = {"guide": "ফ্রি গাইড", "myth": "মিথ বনাম সত্যি", "poll": "আপনার মত কী?", "quiz": "কুইজ টাইম",
+              "mentor": "UniPilot পাইলট", "website": "unipilotglobal.com"}
     name = p.get("name", "")
     ctx = _brand(THEMES[template])
     ctx.update({
@@ -79,6 +80,13 @@ def evergreen_context(template: str, kind: str, post: dict[str, Any]) -> dict[st
     })
     if kind == "story":
         ctx["footnote_left"] = "সত্য গল্প • অনুমতি নিয়ে প্রকাশিত"
+    if kind == "mentor":
+        ctx["p"].update(cta_label="আপনার পাইলট খুঁজুন", cta_link=f"{settings.site_url}/pilots.html")
+        ctx["footnote_left"] = "UniPilot Global • কোনো এজেন্সি নয়"
+        ctx["footnote_right"] = "কিছু পাইলট ফ্রি সেশনও দেন"
+    if kind == "website":
+        ctx["p"].update(cta_label="এখনই ঘুরে দেখুন")
+        ctx["footnote_left"] = "UniPilot Global • কোনো এজেন্সি নয়"
     if kind == "roundup":
         ctx["footnote_left"] = "তথ্যসূত্র: প্রতিটির অফিসিয়াল ওয়েবসাইট"
         ctx["footnote_right"] = "লিংকগুলো ক্যাপশনে দেওয়া আছে"

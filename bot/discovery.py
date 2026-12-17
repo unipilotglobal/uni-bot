@@ -108,17 +108,22 @@ async def run_discovery(today: date, progress=None) -> DiscoveryReport:
 
     # 4) free setup: Tavily web search (USA/Canada RA/TA, PhD boards, professors' LinkedIn posts)
     elif websearch.enabled():
-        n = 0
+        from .freshness import too_old
+        n = old = 0
         for group, kind, priority, q in _free_queries(today):
-            for it in await websearch.search(q):
+            recent = "month" if ("linkedin" in group or "linkedin.com" in q) else None
+            for it in await websearch.search(q, time_range=recent):
                 url = it["url"]
                 if trust.is_blocked(url):
+                    continue
+                if too_old(url, it.get("title", ""), today):
+                    old += 1
                     continue
                 origin = "lead" if "linkedin.com" in url else "search"
                 if db.backlog_add(url, it.get("title", ""), kind, f"web search ({group})", origin, priority):
                     rep.from_search += 1
             n += 1
-        rep.notes.append(f"ওয়েব সার্চ: {n}টি সার্চ, নতুন {rep.from_search}টি লিংক")
+        rep.notes.append(f"ওয়েব সার্চ: {n}টি সার্চ, নতুন {rep.from_search}টি লিংক (পুরোনো {old}টি বাদ)")
 
     rep.new_items = rep.from_search + rep.from_catalogues + rep.from_listings
     db.kv_set("last_discovery", datetime.now(settings.timezone).isoformat(timespec="minutes"))

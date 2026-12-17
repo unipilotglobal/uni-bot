@@ -30,6 +30,7 @@ HELP = (
     "<b>এখনই বানাও</b>\n"
     "/today – আজকের পুরো সেট (যেমন <code>/today 3</code>)\n"
     "/post guide | myth | poll | quiz | roundup – একটা নির্দিষ্ট ধরনের পোস্ট\n"
+    "/pilot – ওয়েবসাইটের একজন পাইলটকে নিয়ে পোস্ট (/pilot slug দিয়ে নির্দিষ্ট জন)\n"
     "/digest – ডেইলি অপরচুনিটি আপডেট (আগের আপডেটের পর পাওয়া সব নতুন সুযোগ, মহাদেশ অনুযায়ী)\n"
     "/story গল্পের লেখা – সত্যি শিক্ষার্থীর গল্প (অনুমতি নিয়ে)\n"
     "যেকোনো <b>লিংক</b> পাঠান, অথবা প্রফেসরের <b>LinkedIn পোস্টের লেখা + লিংক</b> পেস্ট করুন – আমি পোস্ট বানাব\n\n"
@@ -48,7 +49,8 @@ HELP = (
 )
 KIND_BN = {"scholarship": "🎓 স্কলারশিপ", "phd": "🔬 PhD/রিসার্চ পজিশন", "guide": "📘 গাইড", "myth": "❓ মিথ বনাম সত্যি",
            "poll": "📊 পোল", "quiz": "🧠 কুইজ", "roundup": "⏰ ডেডলাইন রাউন্ডআপ", "story": "💬 শিক্ষার্থীর গল্প",
-           "digest": "📰 ডেইলি অপরচুনিটি আপডেট"}
+           "digest": "📰 ডেইলি অপরচুনিটি আপডেট", "pilot": "🧑‍✈️ পাইলট পরিচিতি",
+           "mentor": "🧑‍✈️ পাইলট প্রমোশন", "website": "🌐 ওয়েবসাইট প্রমোশন"}
 
 
 def admin_only(fn):
@@ -277,6 +279,14 @@ async def cmd_post(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 @admin_only
+async def cmd_pilot(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/pilot – feature the next pilot;  /pilot slug – a specific one (slug from the profile link)."""
+    await update.message.reply_text("⏳ ওয়েবসাইট থেকে পাইলটের তথ্য নিয়ে পোস্ট বানাচ্ছি…")
+    pid = await pipeline.make_pilot_post(context.args[0] if context.args else None)
+    await send_draft(context.bot, update.effective_chat.id, pid)
+
+
+@admin_only
 async def cmd_digest(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     from . import digest
     await update.message.reply_text("⏳ আগের আপডেটের পর পাওয়া সব সুযোগ সাজাচ্ছি…")
@@ -478,6 +488,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("discover", cmd_discover))
     app.add_handler(CommandHandler("backlog", cmd_backlog))
     app.add_handler(CommandHandler("digest", cmd_digest))
+    app.add_handler(CommandHandler("pilot", cmd_pilot))
     app.add_handler(MessageHandler(filters.Regex(ACTION_RX), on_action_cmd))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))

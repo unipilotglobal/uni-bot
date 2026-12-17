@@ -8,5 +8,5 @@
   <div class="label">{{ p.label }}</div>
   <h1 class="title fit" data-max="260">{{ p.title }}</h1>
   <ul class="list">{% for r in p.points[:6] %}<li><span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="{{ check_color }}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>{{ r }}</span></li>{% endfor %}</ul>
-  <div class="note"><span>ফ্রি গাইড ও টেমপ্লেট</span><b>{{ site }}</b></div>
+  <div class="note"><span>{{ p.cta_label or "ফ্রি গাইড ও টেমপ্লেট" }}</span><b>{{ p.cta_link or site }}</b></div>
 {% endblock %}

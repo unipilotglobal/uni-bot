@@ -53,9 +53,12 @@ class Settings:
     # Daily run
     timezone: ZoneInfo = ZoneInfo(os.getenv("TIMEZONE", "Asia/Dhaka"))
     daily_time: str = os.getenv("DAILY_TIME", "08:00")
-    posts_per_day: int = int(os.getenv("POSTS_PER_DAY", "6"))
+    posts_per_day: int = int(os.getenv("POSTS_PER_DAY", "4"))
     # What a normal day looks like. The numbers are shares of POSTS_PER_DAY.
-    daily_mix: str = os.getenv("DAILY_MIX", "scholarship:2,phd:2,guide:1,engage:1")
+    daily_mix: str = os.getenv("DAILY_MIX", "scholarship:2,phd:2")
+    # Weekly extras (Dhaka weekday 0=Mon ... 6=Sun). Each one replaces one opportunity post that day,
+    # so the day still has POSTS_PER_DAY posts + the daily update.
+    weekly_extras: str = os.getenv("WEEKLY_EXTRAS", "0:engage,2:mentor,3:engage,5:website")
     roundup_weekday: int = int(os.getenv("ROUNDUP_WEEKDAY", "4"))  # 0=Mon ... 4=Fri
     cooldown_days: int = int(os.getenv("REPOST_COOLDOWN_DAYS", "45"))
     deadline_alert_days: int = int(os.getenv("DEADLINE_ALERT_DAYS", "21"))

@@ -53,3 +53,20 @@ quiz:
   - "What is an Erasmus Mundus joint master?"
   - "What does MSCA stand for?"
   - "What is a statement of purpose?"
+
+# Weekly promotion posts (one mentor post and one website post a week)
+mentor:
+  - "Talk to a pilot who already won the scholarship you want"
+  - "How a one-to-one session with a pilot works, step by step"
+  - "Why a mentor who studied abroad saves you months of guessing"
+  - "Find a pilot by country, scholarship or field"
+  - "Get your application plan checked before you apply"
+  - "Questions to ask a pilot before you apply for Erasmus Mundus or a PhD"
+  - "Free slots: some pilots offer free sessions"
+website:
+  - "Scholarship and internship finder: filter by degree, subject and country"
+  - "Free SOP and CV templates and checklists"
+  - "Seminar recordings and video guides you can watch any time"
+  - "Visa guidance by destination: documents and official links"
+  - "SOP and CV review: how it works"
+  - "Every listing links to its official page"

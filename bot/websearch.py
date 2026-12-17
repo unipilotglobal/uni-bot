@@ -38,10 +38,13 @@ async def _post(path: str, body: dict) -> dict | None:
         return None
 
 
-async def search(query: str, max_results: int = 6) -> list[dict]:
-    """Search the web. Each result: url, title, content (snippet). Page text is cached for reading later."""
-    data = await _post("/search", {"query": query, "search_depth": "basic", "max_results": max_results,
-                                   "include_raw_content": "text"})
+async def search(query: str, max_results: int = 6, time_range: str | None = None) -> list[dict]:
+    """Search the web. Each result: url, title, content (snippet). Page text is cached for reading later.
+    time_range: 'day' | 'week' | 'month' | 'year' = only pages published/updated in that period."""
+    body = {"query": query, "search_depth": "basic", "max_results": max_results, "include_raw_content": "text"}
+    if time_range:
+        body["time_range"] = time_range
+    data = await _post("/search", body)
     out = []
     for r in (data or {}).get("results", []):
         url = r.get("url", "")
